@@ -1,0 +1,56 @@
+test_that(desc = "Cox risk sets use each subject's pseudo-adaptive nodes", code = {
+    long <- subset(x = pbc2, subset = as.integer(x = id) <= 80L)
+    event <- subset(x = pbc2.id, subset = as.integer(x = id) <= 80L)
+    mixed <- lme(fixed = log(x = serBilir) ~ drug * year,
+                 random = ~ 1 | id, data = long)
+    cox <- coxph(formula = Surv(time = years, event = status2) ~ drug,
+                 data = event, x = TRUE)
+    fit <- jointModel(lmeObject = mixed, survObject = cox, timeVar = "year",
+                      method = "Cox-PH-aGH",
+                      control = list(GHk = 25L, iter.EM = 0L))
+    par <- fit$coefficients
+    jumps <- par$lambda0[, "basehaz"]
+    times <- sort(x = unique(x = event$years[event$status2 == 1]))
+    expect_equal(object = par$lambda0[, "time"], expected = times)
+    expect_true(object = all(jumps > 0))
+
+    # Integrate each subject's joint density directly over a random intercept.
+    # All risk-set terms for a subject contain the same exp(alpha * b).
+    residual <- fit$y$y - c(fit$x$X %*% par$betas)
+    linear <- c(fit$x$W %*% par$gammas)
+    rate <- linear + par$alpha * c(fit$x$Xtime %*% par$betas)
+    risk <- linear[fit$x$indT] + par$alpha * c(fit$x$Xtime2 %*% par$betas)
+    reference <- vapply(X = seq_along(along.with = event$years), FUN = function(i) {
+        r <- residual[fit$id == i]
+        hazard <- sum(jumps[times <= event$years[i]] * exp(x = risk[fit$x$indT == i]))
+        log.event <- if (event$status2[i] == 1)
+            log(x = jumps[times == event$years[i]]) + rate[i] else 0
+        density <- function(b) {
+            longitudinal <- (sum(r) * b - length(x = r) * b^2 / 2) / par$sigma^2
+            survival <- event$status2[i] * par$alpha * b - hazard * exp(x = par$alpha * b)
+            dnorm(x = b, sd = sqrt(x = par$D[1])) * exp(x = longitudinal + survival)
+        }
+        area <- integrate(f = density, lower = -Inf, upper = Inf,
+                          rel.tol = 1e-10, abs.tol = 0)$value
+        sum(dnorm(x = r, sd = par$sigma, log = TRUE)) + log.event + log(x = area)
+    }, FUN.VALUE = numeric(length = 1L))
+    expect_lt(object = abs(x = fit$logLik - sum(reference)), expected = 1e-7)
+})
+
+test_that(desc = "fixed quadrature preserves the intercept and slope fit", code = {
+    long <- subset(x = pbc2, subset = as.integer(x = id) <= 80L)
+    event <- subset(x = pbc2.id, subset = as.integer(x = id) <= 80L)
+    mixed <- lme(fixed = log(x = serBilir) ~ drug * year,
+                 random = ~ year | id, data = long)
+    cox <- coxph(formula = Surv(time = years, event = status2) ~ drug,
+                 data = event, x = TRUE)
+    fit <- jointModel(lmeObject = mixed, survObject = cox, timeVar = "year",
+                      method = "weibull-PH-GH",
+                      control = list(GHk = 5L, iter.EM = 3L, only.EM = TRUE))
+
+    # JM 7ca2f68, survival 3.8-3. Review these three-step values if the
+    # starting values or EM updates change. Allow for optimizer rounding.
+    expect_equal(object = fit$logLik, expected = -762.088119115, tolerance = 1e-6)
+    expect_equal(object = unname(obj = fit$coefficients$alpha),
+                 expected = 1.116190092, tolerance = 1e-5)
+})

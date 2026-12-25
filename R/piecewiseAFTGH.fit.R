@@ -30,13 +30,12 @@ function (x, y, id, initial.values, control) {
     ZtZ <- matrix(unlist(ZtZ), n, ncz * ncz, TRUE)
     outer.Ztime <- lapply(1:n, function (x) Ztime[x, ] %o% Ztime[x, ])
     # Gauss-Hermite quadrature rule components
-    GH <- gauher(control$GHk)
-    b <- as.matrix(expand.grid(lapply(1:ncz, function (k, u) u$x, u = GH)))
-    k <- nrow(b)
-    wGH <- as.matrix(expand.grid(lapply(1:ncz, function (k, u) u$w, u = GH)))
-    wGH <- 2^(ncz/2) * apply(wGH, 1, prod) * exp(rowSums(b * b)) * control$det.inv.chol.VC
-    b <- sqrt(2) * t(control$inv.chol.VC %*% t(b)); dimnames(b) <- NULL
-    b2 <- if (ncz == 1) b * b else t(apply(b, 1, function (x) x %o% x))
+    rule <- gh_rule(order = control$GHk, dimension = ncz)
+    b <- tcrossprod(x = rule$points, y = control$inv.chol.VC)
+    dimnames(b) <- NULL
+    k <- nrow(x = b)
+    wGH <- rule$w * control$det.inv.chol.VC
+    b2 <- gh_products(b = b)
     Ztb <- Z %*% t(b)
     Ztime.b <- Ztime %*% t(b)
     Zsb <- Zs %*% t(b)

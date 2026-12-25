@@ -93,7 +93,7 @@ function (Time, d, W, WintF.vl, WintF.sl, id, times, method,
                 gammas = coefs[-(1:(k+l))])
         )
         if (method == "Cox-PH-GH") {
-            out$lambda0 <- basehaz(cph, FALSE)$hazard
+            out$lambda0 <- cox_increments(fit = cph)
         }
         if (method == "weibull-PH-GH") {
             dat <- data.frame(Time = Time, d = d)
@@ -190,4 +190,12 @@ function (Time, d, W, WintF.vl, WintF.sl, id, times, method,
             alpha = coefs[nk + nx])
     }
     out
+}
+
+# basehaz also reports the cumulative hazard at censoring and visit times.
+# The Cox quadrature sums one jump for each distinct event time.
+cox_increments <- function(fit) {
+    cumulative <- basehaz(fit = fit, centered = FALSE)$hazard
+    jumps <- diff(x = c(0, cumulative))
+    jumps[jumps > 0]
 }

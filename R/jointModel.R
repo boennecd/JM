@@ -436,7 +436,7 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
         extra = list(W2 = x$W2, control = con, ii = idT, strata = survObject$strata),
         LongFormat = CompRisk | length(Time) > nT)
     if (method == "Cox-PH-GH" && length(init.surv$lambda0) < length(unqT))
-        init.surv$lambda0 <- basehaz(survObject)$hazard
+        init.surv$lambda0 <- cox_increments(fit = survObject)
     initial.values <- c(list(betas = fixef(lmeObject), sigma = lmeObject$sigma, D = VC), init.surv)
     if (!is.null(init)) {
         nams1 <- names(init)

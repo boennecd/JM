@@ -36,16 +36,6 @@ function (thetas) {
     log.hazard <- log(sigma.t) + (sigma.t - 1) * log(Vi) + eta.t
     log.survival <- - Vi^sigma.t
     log.p.tb <- d * log.hazard + log.survival
-    log.p.b <- if (control$typeGH == "simple") {
-        rep(dmvnorm(b, rep(0, ncz), D, TRUE), each = n)
-    } else {
-        matrix(dmvnorm(do.call(rbind, lis.b), rep(0, ncz), D, TRUE), n, k, byrow = TRUE)
-    }
-    p.ytb <- exp(log.p.yb + log.p.tb + log.p.b)
-    if (control$typeGH != "simple")
-        p.ytb <- p.ytb * VCdets
-    dimnames(p.ytb) <- NULL
-    p.yt <- c(p.ytb %*% wGH)
-    log.p.yt <- log(p.yt)
-    - sum(log.p.yt[is.finite(log.p.yt)], na.rm = TRUE)
+    -sum(gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
+                     D = D, moments = FALSE))
 }

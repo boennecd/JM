@@ -26,17 +26,6 @@ function (thetas, lambda0) {
     S[unq.indT, ] <- rowsum(lambda0[ind.L1] * exp.eta.s, indT, reorder = FALSE)
     log.survival <- - exp(eta.tw) * S
     log.p.tb <- d * log.hazard + log.survival
-    log.p.b <- if (control$typeGH == "simple") {
-        rep(dmvnorm(b, rep(0, ncz), D, TRUE), each = n)
-    } else {
-        matrix(dmvnorm(do.call(rbind, lis.b), rep(0, ncz), D, TRUE), n, k, byrow = TRUE)
-    }
-    p.ytb <- exp(log.p.yb + log.p.tb + log.p.b)
-    if (control$typeGH != "simple")
-        p.ytb <- p.ytb * VCdets
-    dimnames(p.ytb) <- NULL
-    p.yt <- c(p.ytb %*% wGH)
-    p.byt <- p.ytb / p.yt
-    log.p.yt <- log(p.yt)
-    - sum(log.p.yt[is.finite(log.p.yt)], na.rm = TRUE)
+    -sum(gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
+                     D = D, moments = FALSE))
 }

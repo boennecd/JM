@@ -105,14 +105,17 @@ jointModel(lmeObject, survObject, timeVar,
             baseline risk function in different strata when \code{method = "spline-PH-GH"}.}
         \item{ord}{a positive integer denoting the order of the B-splines used to approximate the log cumulative hazard
             (default is 4); relevant only when \code{method = "spline-PH-GH"} or \code{method = "ch-Laplace"}.}
-        \item{typeGH}{a character string indicating the type of Gauss-Hermite rule to be used. Options are "simple"
-            and "adaptive". The default is "simple" but it is turned to adaptive when the user specifies in the
-            \code{method} argument an option that contains \code{aGH}.}
-        \item{GHk}{the number of Gauss-Hermite quadrature points used to approximate the integrals over the random 
-            effects. The default is 15 for one- or two-dimensional integration and for \eqn{N < 2000}, and 9 otherwise for the 
-            simple Gauss-Hermite rule, and 5 for one-, two-dimensional or three-dimensional integration and for \eqn{N < 2000}, 
-            and 3 otherwise for the pseudo adaptive Gauss-Hermite rule, where \eqn{N} denotes the total number of longitudinal
-            measurements.}
+        \item{typeGH}{Use \code{"simple"} for a fixed grid or \code{"adaptive"}
+            for a pseudo-adaptive grid. By default, methods that end in \code{-GH}
+            use a fixed grid. Methods that end in \code{-aGH} use a pseudo-adaptive grid.}
+        \item{GHk}{A positive integer. This sets the number of Gauss-Hermite
+            points per random effect. For example, \code{control = list(GHk = 7L)}
+            gives 49 points for a random intercept and slope.
+            With fewer than 2000 longitudinal measurements, the fixed rule uses
+            15 points per dimension for one or two random effects. Otherwise it uses 9.
+            The fixed Cox rule uses 15, 11 or 9 points for one, two or more random
+            effects, respectively. The pseudo-adaptive rule uses 5 points for up to
+            three random effects with fewer than 2000 measurements. Otherwise it uses 3.}
         \item{GKk}{the number of Gauss-Kronrod points used to approximate the integral involved in the calculation of the survival function. Two 
             options are available, namely 7 or 15. For \code{method = "weibull-PH-GH"}, \code{method = "weibull-AFT-GH"} and
             \code{method = "spline-PH-GH"} 15 are used, whereas for \code{method = "piecewise-PH-GH"} 7.}
@@ -159,12 +162,16 @@ EM algorithm is used. During the EM iterations, convergence is declared if eithe
 log-likelihood function. The values for \eqn{tol_1}, \eqn{tol_2} and \eqn{tol_3} are specified via the \code{control} argument. During the 
 quasi-Newton iterations, the default convergence criteria of either \code{optim()} or \code{nlminb()} are used.
 
-The required integrals are approximated using the standard Gauss-Hermite quadrature rule when the chosen option for the \code{method}
-argument contains the string "GH", and the (pseudo) adaptive Gauss-Hermite rule when the chosen option for the \code{method}
-argument contains the string "aGH". For \code{method = "ch-Laplace"} the fully exponential Laplace approximation described in 
-Rizopoulos et al. (2009) is used.  The (pseudo) adaptive Gauss-Hermite and the Laplace approximation are particularly useful when 
-high-dimensional random effects vectors are considered (e.g., when modelling nonlinear subject-specific trajectories with splines 
-or high-order polynomials).
+For integration over the random effects, \code{jointModel()} uses the
+standard normal nodes and weights from \code{quadLik::hermite_rule()}.
+The fixed rule scales the nodes with the random-effects covariance from
+the longitudinal model. The pseudo-adaptive rule uses each subject's
+conditional mean and covariance from that model. Both grids stay fixed
+during optimization. The \code{GKk} control sets the separate Gauss-Kronrod
+rule for integration over time.
+
+For \code{method = "ch-Laplace"}, the function uses the fully exponential
+Laplace approximation of Rizopoulos et al. (2009).
 }
 
 \value{

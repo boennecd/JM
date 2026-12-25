@@ -5,7 +5,10 @@ Date: 2022-08-08
 Author: Dimitris Rizopoulos <d.rizopoulos@erasmusmc.nl>
 Maintainer: Dimitris Rizopoulos <d.rizopoulos@erasmusmc.nl>
 Description: Shared parameter models for the joint modeling of longitudinal and time-to-event data. 
-Depends: R (>= 3.0.0), MASS, nlme, splines, survival
+Depends: R (>= 4.4.0), MASS, nlme, splines, survival
+Imports: quadLik (>= 0.1.0)
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
 Enhances: xtable
 LazyLoad: yes
 LazyData: yes
