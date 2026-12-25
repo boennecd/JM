@@ -54,3 +54,24 @@ test_that(desc = "fixed quadrature preserves the intercept and slope fit", code 
     expect_equal(object = unname(obj = fit$coefficients$alpha),
                  expected = 1.116190092, tolerance = 1e-5)
 })
+
+for (mode in c("simple", "fully-adaptive")) {
+    test_that(desc = paste(mode, "Genz-Keister fits use the selected level"), code = {
+        long <- subset(x = pbc2, subset = as.integer(x = id) <= 80L)
+        event <- subset(x = pbc2.id, subset = as.integer(x = id) <= 80L)
+        mixed <- lme(fixed = log(x = serBilir) ~ drug * year,
+                     random = ~ 1 | id, data = long)
+        cox <- coxph(formula = Surv(time = years, event = status2) ~ drug,
+                     data = event, x = TRUE)
+        fit <- jointModel(lmeObject = mixed, survObject = cox, timeVar = "year",
+                          control = list(typeGH = mode, GHk = 3L, genz.level = 16L))
+        expect_true(object = fit$convergence == 0)
+        expect_true(object = all(is.finite(x = fit$Score)))
+        report <- capture.output(print(x = summary(object = fit)))
+        expect_true(object = any(grepl(pattern = "Genz-Keister", x = report)))
+        # A low-order tensor grid gives different estimates here. These
+        # broad intervals allow for variation in the optimizer's stopping point.
+        target <- if (mode == "simple") -781.173 else -776.030
+        expect_lt(object = abs(x = fit$logLik - target), expected = 0.01)
+    })
+}

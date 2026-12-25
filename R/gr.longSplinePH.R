@@ -2,13 +2,13 @@ gr.longSplinePH <-
 function (betas) {
     eta.yx <- as.vector(X %*% betas)
     if (parameterization %in% c("value", "both")) {
-        Ys <- as.vector(Xs %*% betas) + Zsb
+        Ys <- as.vector(Xs %*% betas) + grid$Zsb
         WintF.vl.alph <- c(WintF.vl %*% alpha)
         Ws.intF.vl.alph <- c(Ws.intF.vl %*% alpha)
         eta.s <- Ws.intF.vl.alph * Ys
     }
     if (parameterization %in% c("slope", "both")) {
-        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
+        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + grid$Zsb.deriv
         WintF.sl.alph <- c(WintF.sl %*% Dalpha)
         Ws.intF.sl.alph <- c(Ws.intF.sl %*% Dalpha)
         eta.s <- if (parameterization == "both")

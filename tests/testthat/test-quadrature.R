@@ -60,3 +60,37 @@ test_that(desc = "slope predictors select the same adaptive columns as a matrix"
         expect_equal(object = actual, expected = cbind(c(10, 6), c(14, 8)))
     }
 })
+
+test_that(desc = "sparse grid weights integrate mixed moments across batches", code = {
+    rule <- genz_rule(dimension = 2L, level = 16L)
+    expect_equal(object = nrow(x = rule$points), expected = 285L)
+    expect_true(object = any(rule$w < 0))
+    x <- rule$points[, 1]
+    y <- rule$points[, 2]
+    expect_equal(object = sum(rule$w), expected = 1)
+    expect_equal(object = sum(rule$w * x^4 * y^4), expected = 9)
+    expect_equal(object = sum(rule$w * x^3 * y^2), expected = 0)
+    grid <- gh_grid(control = list(typeGH = "simple", genz.level = 16L,
+        inv.chol.VC = diag(x = 2L), det.inv.chol.VC = 1), dimension = 2L)
+    # Concentrate the density at just one negative-weight point.
+    conditional <- matrix(data = -1000, nrow = 1L, ncol = length(x = rule$w))
+    conditional[1, which.min(x = rule$w)] <- 0
+    expect_error(object = gh_integral(grid = grid, conditional = conditional,
+                 D = diag(x = 2L), moments = TRUE), regexp = "Nonpositive")
+    expect_equal(object = gh_integral(grid = grid, conditional = conditional,
+                 D = diag(x = 2L), moments = FALSE), expected = -Inf)
+})
+
+test_that(desc = "full adaptation uses joint modes and curvature", code = {
+    # log f(b) = r*b - b^2/2 - exp(b). Choose r to put each mode at m.
+    m <- c(-1, 0.5)
+    z <- c(-1, 0, 1)
+    grid <- adaptive_nodes(points = cbind(z), linear = cbind(m + exp(x = m)),
+        gram = cbind(c(0, 0)), prior = cbind(1), design = cbind(c(1, 1)),
+        offset = c(0, 0), id = 1:2, a = c(0, 0), shape = 1)
+    sd <- 1 / sqrt(x = 1 + exp(x = m))
+    expect_equal(object = c(grid$b), expected = c(m + outer(X = sd, Y = z)),
+                 tolerance = 1e-8)
+    expect_equal(object = grid$log.jacobian, expected = log(x = sd),
+                 tolerance = 1e-8)
+})

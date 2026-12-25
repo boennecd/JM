@@ -2,14 +2,14 @@ opt.longWB <-
 function (betas) {
     eta.yx <- as.vector(X %*% betas)
     if (parameterization %in% c("value", "both")) {
-        Y <- as.vector(Xtime %*% betas) + Ztime.b
-        Ys <- as.vector(Xs %*% betas) + Zsb
+        Y <- as.vector(Xtime %*% betas) + grid$Ztime.b
+        Ys <- as.vector(Xs %*% betas) + grid$Zsb
         eta.t <- eta.tw + c(WintF.vl %*% alpha) * Y
         eta.s <- c(Ws.intF.vl %*% alpha) * Ys
     }
     if (parameterization %in% c("slope", "both")) {
-        Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
+        Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + grid$Ztime.b.deriv
+        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + grid$Zsb.deriv
         eta.t <- if (parameterization == "both")
             eta.t + c(WintF.sl %*% Dalpha) * Y.deriv
         else
@@ -19,7 +19,7 @@ function (betas) {
         else
             c(Ws.intF.sl %*% Dalpha) * Ys.deriv
     }    
-    mu.y <- eta.yx + Ztb
+    mu.y <- eta.yx + grid$Ztb
     logNorm <- dnorm(y, mu.y, sigma, TRUE)
     log.p.yb <- rowsum(logNorm, id)
     log.hazard <- log(sigma.t) + (sigma.t - 1) * logT + eta.t

@@ -3,11 +3,11 @@ function (betas) {
     eta.yx <- as.vector(X %*% betas)
     eta.yxT <- as.vector(Xtime %*% betas)
     eta.yxT2 <- as.vector(Xtime2 %*% betas)
-    Y <- eta.yxT + Ztime.b
-    Y2 <- eta.yxT2 + Ztime2.b
+    Y <- eta.yxT + grid$Ztime.b
+    Y2 <- eta.yxT2 + grid$Zsb
     eta.t <- eta.tw + alpha * Y
     eta.s <- alpha * Y2
-    mu.y <- eta.yx + Ztb
+    mu.y <- eta.yx + grid$Ztb
     logNorm <- dnorm(y, mu.y, sigma, TRUE)
     log.p.yb <- rowsum(logNorm, id); dimnames(log.p.yb) <- NULL
     log.lambda0T <- log(lambda0[ind.T0])

@@ -105,11 +105,19 @@ jointModel(lmeObject, survObject, timeVar,
             baseline risk function in different strata when \code{method = "spline-PH-GH"}.}
         \item{ord}{a positive integer denoting the order of the B-splines used to approximate the log cumulative hazard
             (default is 4); relevant only when \code{method = "spline-PH-GH"} or \code{method = "ch-Laplace"}.}
-        \item{typeGH}{Use \code{"simple"} for a fixed grid or \code{"adaptive"}
-            for a pseudo-adaptive grid. By default, methods that end in \code{-GH}
-            use a fixed grid. Methods that end in \code{-aGH} use a pseudo-adaptive grid.}
+        \item{typeGH}{How to place the random-effects grid.
+            Use \code{"simple"} for fixed nodes, \code{"adaptive"} for
+            pseudo-adaptive nodes or \code{"fully-adaptive"} to update the
+            conditional mode and curvature during fitting. Methods that end in
+            \code{-GH} default to fixed nodes. Methods that end in \code{-aGH}
+            default to pseudo-adaptive nodes.}
+        \item{genz.level}{Use \code{NULL} (the default) for tensor Gauss-Hermite
+            quadrature. Set an integer from 2 to 16 to select a Genz-Keister
+            sparse grid. This setting replaces \code{GHk} and works with all
+            three values of \code{typeGH}.}
         \item{GHk}{A positive integer. This sets the number of Gauss-Hermite
-            points per random effect. For example, \code{control = list(GHk = 7L)}
+            points per random effect. Use at least two for fixed-grid EM fits.
+            For example, \code{control = list(GHk = 7L)}
             gives 49 points for a random intercept and slope.
             With fewer than 2000 longitudinal measurements, the fixed rule uses
             15 points per dimension for one or two random effects. Otherwise it uses 9.
@@ -162,13 +170,31 @@ EM algorithm is used. During the EM iterations, convergence is declared if eithe
 log-likelihood function. The values for \eqn{tol_1}, \eqn{tol_2} and \eqn{tol_3} are specified via the \code{control} argument. During the 
 quasi-Newton iterations, the default convergence criteria of either \code{optim()} or \code{nlminb()} are used.
 
-For integration over the random effects, \code{jointModel()} uses the
-standard normal nodes and weights from \code{quadLik::hermite_rule()}.
-The fixed rule scales the nodes with the random-effects covariance from
-the longitudinal model. The pseudo-adaptive rule uses each subject's
-conditional mean and covariance from that model. Both grids stay fixed
-during optimization. The \code{GKk} control sets the separate Gauss-Kronrod
-rule for integration over time.
+The \pkg{quadLik} package supplies the Gauss-Hermite and Genz-Keister
+rules for the random effects. The fixed rule scales the nodes with the
+random-effects covariance from the longitudinal model. The pseudo-adaptive
+rule uses each subject's conditional mean and covariance from that model.
+Both grids stay fixed during optimization.
+
+With \code{typeGH = "fully-adaptive"}, the grid uses the conditional mode
+and the inverse negative Hessian of the log posterior for each subject.
+Both outcomes and the Gaussian prior contribute to the posterior.
+The fit updates these grids at each E-step and each joint likelihood
+or score evaluation. The M-step uses the grid from the preceding E-step.
+
+For example, use the following settings in \code{control} to compare
+four rules with the same model.
+\preformatted{
+list(typeGH = "simple", GHk = 9L)
+list(typeGH = "simple", genz.level = 16L)
+list(typeGH = "fully-adaptive", GHk = 9L)
+list(typeGH = "fully-adaptive", genz.level = 16L)
+}
+Level 16 gives 31 points in one dimension and 285 points in two dimensions.
+Genz-Keister weights can be negative. If a subject's integral is nonpositive,
+the optimizer rejects that trial or the fit stops. Check the estimates with
+a higher Gauss-Hermite order. The \code{GKk} control sets the separate
+Gauss-Kronrod rule for integration over time.
 
 For \code{method = "ch-Laplace"}, the function uses the fully exponential
 Laplace approximation of Rizopoulos et al. (2009).

@@ -46,12 +46,13 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
     ind.L2 <- colSums(d * outer(Time, unqT, "=="))
     ind.T0 <- match(Time, unqT)
     # Random-effects quadrature
-    grid <- gh_grid(control = control, dimension = ncz)
-    wGH <- grid$w
+    rule <- gh_grid(control = control, dimension = ncz)
+    wGH <- rule$w
     k <- length(x = wGH)
-    Ztb <- gh_predictor(grid = grid, Z = Z, id = id)
-    Ztime.b <- gh_predictor(grid = grid, Z = Ztime, id = seq_len(length.out = n))
-    Ztime2.b <- gh_predictor(grid = grid, Z = Ztime2, id = indT)
+    grid_for <- grid_factory(rule = rule, x = x, y = y, id = id, d = d, gram = ZtZ,
+        event = seq_len(length.out = n), risk = indT, derivForm = derivForm,
+        parameterization = parameterization, model = "cox",
+        log.weight = function(b) log(x = b[ind.L1]))
     # initial values
     betas <- as.vector(initial.values$betas)
     sigma <- initial.values$sigma
@@ -79,37 +80,43 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         T.mat[it, ] <- c(gammas, alpha)
         B.mat[it,] <- D
         
-        # linear predictors
-        eta.yx <- as.vector(X %*% betas)
-        eta.yxT <- as.vector(Xtime %*% betas)
-        eta.yxT2 <- as.vector(Xtime2 %*% betas)
-        Y <- eta.yxT + Ztime.b
-        Y2 <- eta.yxT2 + Ztime2.b
-        eta.tw <- if (!is.null(WW)) as.vector(WW %*% gammas) else rep(0, n)
-        eta.t <- eta.tw + alpha * Y
-        eta.s <- alpha * Y2
-        exp.eta.s <- exp(eta.s)
-         
-        # E-step
-        mu.y <- eta.yx + Ztb
-        logNorm <- dnorm(y, mu.y, sigma, TRUE)
-        log.p.yb <- rowsum(logNorm, id); dimnames(log.p.yb) <- NULL
-        log.lambda0T <- log(lambda0[ind.T0])
-        log.lambda0T[is.na(log.lambda0T)] <- 0
-        log.hazard <- log.lambda0T + eta.t
-        S <- matrix(0, n, k)
-        S[unq.indT, ] <- rowsum(lambda0[ind.L1] * exp.eta.s, indT, reorder = FALSE); dimnames(S) <- NULL
-        log.survival <- - exp(eta.tw) * S
-        log.p.tb <- d * log.hazard + log.survival
-        posterior <- gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
-                                 D = D, moments = TRUE)
-        p.byt <- posterior$density
-        post.b <- posterior$mean
-        post.vb <- posterior$variance
-        
-        # compute log-likelihood
-        lgLik[it] <- sum(posterior$logLik)
-                
+        for (attempt in 1:2) {
+            # linear predictors
+            grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
+                             alpha = alpha, Dalpha = NULL, baseline = lambda0)
+            eta.yx <- as.vector(X %*% betas)
+            eta.yxT <- as.vector(Xtime %*% betas)
+            eta.yxT2 <- as.vector(Xtime2 %*% betas)
+            Y <- eta.yxT + grid$Ztime.b
+            Y2 <- eta.yxT2 + grid$Zsb
+            eta.tw <- if (!is.null(WW)) as.vector(WW %*% gammas) else rep(0, n)
+            eta.t <- eta.tw + alpha * Y
+            eta.s <- alpha * Y2
+            exp.eta.s <- exp(eta.s)
+
+            # E-step
+            mu.y <- eta.yx + grid$Ztb
+            logNorm <- dnorm(y, mu.y, sigma, TRUE)
+            log.p.yb <- rowsum(logNorm, id); dimnames(log.p.yb) <- NULL
+            log.lambda0T <- log(lambda0[ind.T0])
+            log.lambda0T[is.na(log.lambda0T)] <- 0
+            log.hazard <- log.lambda0T + eta.t
+            S <- matrix(0, n, k)
+            S[unq.indT, ] <- rowsum(lambda0[ind.L1] * exp.eta.s, indT, reorder = FALSE); dimnames(S) <- NULL
+            log.survival <- - exp(eta.tw) * S
+            log.p.tb <- d * log.hazard + log.survival
+            posterior <- gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
+                                     D = D, moments = TRUE)
+            p.byt <- posterior$density
+            post.b <- posterior$mean
+            post.vb <- posterior$variance
+
+            lgLik[it] <- sum(posterior$logLik)
+            if (it <= 5 || lgLik[it] > lgLik[it - 1] || attempt == 2L)
+                break
+            lambda0 <- lambda0.old
+        }
+
         # print results if verbose
         if (control$verbose) {
             cat("\n\niter:", it, "\n")
@@ -123,43 +130,16 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         }
         
         # check convergence
-        if (it > 5) {
-            if (lgLik[it] > lgLik[it - 1]) {
-                thets1 <- c(Y.mat[it - 1, ], T.mat[it - 1, ], B.mat[it - 1, ])
-                thets2 <- c(Y.mat[it, ], T.mat[it, ], B.mat[it, ])
-                check1 <- max(abs(thets2 - thets1) / (abs(thets1) + control$tol1)) < control$tol2
-                check2 <- (lgLik[it] - lgLik[it - 1]) < control$tol3 * (abs(lgLik[it - 1]) + control$tol3)
-                if (check1 || check2) {
-                    conv <- FALSE
-                    if (control$verbose)
-                        cat("\n\nconverged!\n")
-                    break
-                }
-            } else {
-                lambda0 <- lambda0.old
-                log.lambda0T <- log(lambda0[ind.T0])
-                log.lambda0T[is.na(log.lambda0T)] <- 0
-                log.hazard <- log.lambda0T + eta.t
-                S <- matrix(0, n, k)
-                S[unq.indT, ] <- rowsum(lambda0[ind.L1] * exp.eta.s, indT, reorder = FALSE)
-                log.survival <- - exp(eta.tw) * S
-                log.p.tb <- d * log.hazard + log.survival
-                posterior <- gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
-                                         D = D, moments = TRUE)
-                p.byt <- posterior$density
-                post.b <- posterior$mean
-                post.vb <- posterior$variance
-                lgLik[it] <- sum(posterior$logLik)
-                if (control$verbose) {
-                    cat("\n\niter:", it, "\n")
-                    cat("log-likelihood:", lgLik[it], "\n")
-                    cat("betas:", round(betas, 4), "\n")
-                    cat("sigma:", round(sigma, 4), "\n")
-                    if (!is.null(WW))
-                        cat("gammas:", round(gammas, 4), "\n")
-                    cat("alpha:", round(alpha, 4), "\n")
-                    cat("D:", if (!diag.D) round(D[lower.tri(D, TRUE)], 4) else round(D, 4), "\n")
-                }
+        if (it > 5 && attempt == 1L) {
+            thets1 <- c(Y.mat[it - 1, ], T.mat[it - 1, ], B.mat[it - 1, ])
+            thets2 <- c(Y.mat[it, ], T.mat[it, ], B.mat[it, ])
+            check1 <- max(abs(thets2 - thets1) / (abs(thets1) + control$tol1)) < control$tol2
+            check2 <- (lgLik[it] - lgLik[it - 1]) < control$tol3 * (abs(lgLik[it - 1]) + control$tol3)
+            if (check1 || check2) {
+                conv <- FALSE
+                if (control$verbose)
+                    cat("\n\nconverged!\n")
+                break
             }
         }
         if (iter == 0) break

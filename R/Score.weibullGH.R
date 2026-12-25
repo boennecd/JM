@@ -1,5 +1,5 @@
 Score.weibullGH <-
-function (thetas) {
+function (thetas, return.fit = FALSE) {
     thetas <- relist(thetas, skeleton = list.thetas)
     betas <- thetas$betas
     sigma <- exp(thetas$log.sigma)
@@ -9,19 +9,21 @@ function (thetas) {
     sigma.t <- if (is.null(scaleWB)) exp(thetas$log.sigma.t) else scaleWB
     D <- thetas$D
     D <- if (diag.D) exp(D) else chol.transf(D)
+    grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
+                     alpha = alpha, Dalpha = Dalpha, baseline = sigma.t)
     eta.yx <- as.vector(X %*% betas)
     eta.tw <- as.vector(WW %*% gammas)
     if (parameterization %in% c("value", "both")) {
-        Y <- as.vector(Xtime %*% betas) + Ztime.b
-        Ys <- as.vector(Xs %*% betas) + Zsb
+        Y <- as.vector(Xtime %*% betas) + grid$Ztime.b
+        Ys <- as.vector(Xs %*% betas) + grid$Zsb
         WintF.vl.alph <- c(WintF.vl %*% alpha)
         Ws.intF.vl.alph <- c(Ws.intF.vl %*% alpha)
         eta.t <- eta.tw + WintF.vl.alph * Y
         eta.s <- Ws.intF.vl.alph * Ys
     }
     if (parameterization %in% c("slope", "both")) {
-        Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
+        Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + grid$Ztime.b.deriv
+        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + grid$Zsb.deriv
         WintF.sl.alph <- c(WintF.sl %*% Dalpha)
         Ws.intF.sl.alph <- c(Ws.intF.sl %*% Dalpha)
         eta.t <- if (parameterization == "both")
@@ -35,7 +37,7 @@ function (thetas) {
     }
     exp.eta.tw <- exp(eta.tw)
     exp.eta.tw.P <- exp.eta.tw * P
-    mu.y <- eta.yx + Ztb
+    mu.y <- eta.yx + grid$Ztb
     logNorm <- dnorm(y, mu.y, sigma, TRUE)
     log.p.yb <- rowsum(logNorm, id)
     log.hazard <- log(sigma.t) + (sigma.t - 1) * logT + eta.t
@@ -120,5 +122,9 @@ function (thetas) {
         J <- jacobian2(attr(D, "L"), ncz)
         drop(0.5 * (n * D1 - out) %*% J)
     }
-    c(score.y, score.t, score.b)
+    score <- c(score.y, score.t, score.b)
+    if (return.fit)
+        return(list(score = score, logLik = sum(posterior$logLik),
+                    mean = post.b, variance = post.vb))
+    score
 }

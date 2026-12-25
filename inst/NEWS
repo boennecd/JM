@@ -4,7 +4,15 @@ Unreleased
     quadrature. Install R 4.4.0 or later and quadLik 0.1.0 or later.
     The GHk and typeGH controls keep their defaults.
 
+  * Set typeGH = "fully-adaptive" to update the grid from the joint
+    model during fitting. Set genz.level to an integer from 2 to 16 to
+    use a Genz-Keister sparse grid with any typeGH setting. The existing
+    "adaptive" setting still uses the longitudinal model only.
+
   * Very small subject likelihoods now contribute to the log likelihood.
+
+  * Posterior estimates use the final parameters, including when EM
+    reaches the iteration limit.
 
   * The Cox methods start with baseline hazard increments at event times.
     The pseudo-adaptive Cox method now uses each subject's grid at every

@@ -3,8 +3,8 @@ function (betas) {
     eta.yx <- as.vector(X %*% betas)
     eta.yxT <- as.vector(Xtime %*% betas)
     eta.yxT2 <- as.vector(Xtime2 %*% betas)
-    Y <- eta.yxT + Ztime.b
-    Y2 <- eta.yxT2 + Ztime2.b
+    Y <- eta.yxT + grid$Ztime.b
+    Y2 <- eta.yxT2 + grid$Zsb
     eta.t <- eta.tw + alpha * Y
     eta.s <- alpha * Y2
     exp.eta.s <- exp(eta.s)

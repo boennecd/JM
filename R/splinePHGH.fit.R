@@ -62,26 +62,13 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
     P <- as.vector(x$P)
     id.GK <- rep(seq_along(logT), each = control$GKk)
     # Random-effects quadrature
-    grid <- gh_grid(control = control, dimension = ncz)
-    wGH <- grid$w
+    rule <- gh_grid(control = control, dimension = ncz)
+    wGH <- rule$w
     k <- length(x = wGH)
-    Ztb <- gh_predictor(grid = grid, Z = Z, id = id)
-    event.id <- idT
-    if (parameterization %in% c("value", "both")) {
-        Ztime.b <- gh_predictor(grid = grid, Z = Ztime, id = event.id)
-        Zsb <- gh_predictor(grid = grid, Z = Zs, id = event.id[id.GK])
-    }
-    if (parameterization %in% c("slope", "both")) {
-        if (length(indRandom) > 1 || indRandom) {
-            Ztime.b.deriv <- gh_predictor(grid = grid, Z = Ztime.deriv,
-                                         id = event.id, columns = indRandom)
-            Zsb.deriv <- gh_predictor(grid = grid, Z = Zs.deriv,
-                                      id = event.id[id.GK], columns = indRandom)
-        } else {
-            Ztime.b.deriv <- matrix(0, nrow(Ztime.deriv), k)
-            Zsb.deriv <- matrix(0, nrow(Zs.deriv), k)
-        }
-    }
+    grid_for <- grid_factory(rule = rule, x = x, y = y, id = id, d = d, gram = ZtZ,
+        event = idT, risk = id.GK, derivForm = derivForm,
+        parameterization = parameterization, model = "spline",
+        log.weight = function(b) log(x = wk * P[id.GK]) + c(W2s %*% b))
     # initial values
     betas <- as.vector(initial.values$betas)
     sigma <- initial.values$sigma
@@ -117,19 +104,21 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         B.mat[it, ] <- D
         
         # linear predictors
+        grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
+                         alpha = alpha, Dalpha = Dalpha, baseline = gammas.bs)
         eta.yx <- as.vector(X %*% betas)
         eta.tw1 <- if (!is.null(W1)) as.vector(W1 %*% gammas) else rep(0, length(logT))
         eta.tw2 <- as.vector(W2 %*% gammas.bs)
         eta.ws <- as.vector(W2s %*% gammas.bs)
         if (parameterization %in% c("value", "both")) {
-            Y <- as.vector(Xtime %*% betas) + Ztime.b
-            Ys <- as.vector(Xs %*% betas) + Zsb
+            Y <- as.vector(Xtime %*% betas) + grid$Ztime.b
+            Ys <- as.vector(Xs %*% betas) + grid$Zsb
             eta.t <- eta.tw2 + eta.tw1 + c(WintF.vl %*% alpha) * Y
             eta.s <- c(Ws.intF.vl %*% alpha) * Ys
         }
         if (parameterization %in% c("slope", "both")) {
-            Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-            Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
+            Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + grid$Ztime.b.deriv
+            Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + grid$Zsb.deriv
             eta.t <- if (parameterization == "both") 
                 eta.t + c(WintF.sl %*% Dalpha) * Y.deriv
             else
@@ -141,7 +130,7 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         }
         
         # E-step
-        mu.y <- eta.yx + Ztb
+        mu.y <- eta.yx + grid$Ztb
         logNorm <- dnorm(y, mu.y, sigma, TRUE)
         log.p.yb <- rowsum(logNorm, id, reorder = FALSE); dimnames(log.p.yb) <- NULL
         log.hazard <- eta.t
@@ -248,49 +237,15 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
             D <- thetas$D
             D <- if (diag.D) exp(D) else chol.transf(D)
             it <- it + if (control$optimizer == "optim") out$counts[1] else out$iterations
-            # compute posterior moments for thetas after quasi-Newton
-            eta.yx <- as.vector(X %*% betas)
-            eta.tw1 <- if (!is.null(W1)) as.vector(W1 %*% gammas) else rep(0, n)
-            eta.tw2 <- as.vector(W2 %*% gammas.bs)
-            exp.eta.tw <- exp(eta.tw1)
-            eta.ws <- as.vector(W2s %*% gammas.bs)            
-            if (parameterization %in% c("value", "both")) {
-                Y <- as.vector(Xtime %*% betas) + Ztime.b
-                Ys <- as.vector(Xs %*% betas) + Zsb
-                eta.t <- eta.tw2 + eta.tw1 + c(WintF.vl %*% alpha) * Y
-                eta.s <- c(Ws.intF.vl %*% alpha) * Ys
-            }
-            if (parameterization %in% c("slope", "both")) {
-                Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-                Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
-                eta.t <- if (parameterization == "both") 
-                    eta.t + c(WintF.sl %*% Dalpha) * Y.deriv
-                else
-                    eta.tw2 + eta.tw1 + c(WintF.sl %*% Dalpha) * Y.deriv
-                eta.s <- if (parameterization == "both")
-                    eta.s + c(Ws.intF.sl %*% Dalpha) * Ys.deriv
-                else
-                    c(Ws.intF.sl %*% Dalpha) * Ys.deriv
-            }
-            mu.y <- eta.yx + Ztb
-            logNorm <- dnorm(y, mu.y, sigma, TRUE)
-            log.p.yb <- rowsum(logNorm, id)
-            log.hazard <- eta.t
-            log.survival <- - exp.eta.tw * P * rowsum(wk * exp(eta.ws + eta.s), id.GK, reorder = FALSE)
-            dimnames(log.survival) <- NULL
-            log.p.tb <- rowsum(d * log.hazard + log.survival, idT, reorder = FALSE)
-            posterior <- gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
-                                     D = D, moments = TRUE)
-            p.byt <- posterior$density
-            post.b <- posterior$mean
-            post.vb <- posterior$variance
-            Zb <- if (ncz == 1) post.b[id] else rowSums(Z * post.b[id, ], na.rm = TRUE)
-            if (control$verbose)
-                cat("\n\ncalculating Hessian...\n")
         }
     }
-    # calculate Score vector
-    Score <- Score.splineGH(unlist(thetas))
+    # Reuse the score evaluation at the final parameters, including when
+    # EM stopped immediately after an M-step.
+    final <- Score.splineGH(thetas = unlist(x = thetas), return.fit = TRUE)
+    Score <- final$score
+    lgLik <- final$logLik
+    post.b <- final$mean
+    post.vb <- final$variance
     # calculate Hessian matrix
     Hessian <- if (control$numeriDeriv == "fd") {
         fd.vec(unlist(thetas), Score.splineGH, eps = control$eps.Hes)
@@ -335,7 +290,7 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
     list(coefficients = list(betas = betas, sigma = sigma, gammas = gammas, alpha = alpha, 
         Dalpha = Dalpha, gammas.bs = gammas.bs, D = as.matrix(D)), Score = Score, Hessian = Hessian, 
         logLik = lgLik, EB = list(post.b = post.b, post.vb = post.vb, 
-        Zb = if (iter == 0) rowSums(Z * post.b[id, ], na.rm = TRUE) else Zb,
+        Zb = rowSums(x = Z * post.b[id, ], na.rm = TRUE),
         Ztimeb = if (parameterization %in% c("value", "both")) {
             rowSums(Ztime * post.b[idT, , drop = FALSE])
         } else NULL,

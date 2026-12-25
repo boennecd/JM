@@ -4,12 +4,12 @@ function (betas) {
     eta.yxT <- as.vector(Xtime %*% betas)
     eta.tw <- as.vector(WW %*% gammas)
     if (parameterization %in% c("value", "both")) {
-        Ys <- as.vector(Xs %*% betas) + Zsb
+        Ys <- as.vector(Xs %*% betas) + grid$Zsb
         Ws.intF.vl.alph <- c(Ws.intF.vl %*% alpha)
         eta.s <- Ws.intF.vl.alph * Ys
     }
     if (parameterization %in% c("slope", "both")) {
-        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
+        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + grid$Zsb.deriv
         Ws.intF.sl.alph <- c(Ws.intF.sl %*% Dalpha)
         eta.s <- if (parameterization == "both")
             eta.s + Ws.intF.sl.alph * Ys.deriv

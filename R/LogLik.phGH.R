@@ -7,16 +7,18 @@ function (thetas, lambda0) {
     D <- thetas[seq(ncx + ncww + 3, length(thetas))]
     D <- if (diag.D) exp(D) else chol.transf(D)
     # linear predictors
+    grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
+                     alpha = alpha, Dalpha = NULL, baseline = lambda0)
     eta.yx <- as.vector(X %*% betas)
     eta.yxT <- as.vector(Xtime %*% betas)
     eta.yxT2 <- as.vector(Xtime2 %*% betas)
-    Y <- eta.yxT + Ztime.b
-    Y2 <- eta.yxT2 + Ztime2.b
+    Y <- eta.yxT + grid$Ztime.b
+    Y2 <- eta.yxT2 + grid$Zsb
     eta.tw <- if (!is.null(WW)) as.vector(WW %*% gammas) else rep(0, n)
     eta.t <- eta.tw + alpha * Y
     eta.s <- alpha * Y2
     exp.eta.s <- exp(eta.s)
-    mu.y <- eta.yx + Ztb
+    mu.y <- eta.yx + grid$Ztb
     logNorm <- dnorm(y, mu.y, sigma, TRUE)
     log.p.yb <- rowsum(logNorm, id); dimnames(log.p.yb) <- NULL
     log.lambda0T <- log(lambda0[ind.T0])

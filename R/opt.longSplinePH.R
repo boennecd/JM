@@ -2,16 +2,16 @@ opt.longSplinePH <-
 function (betas) {
     eta.yx <- as.vector(X %*% betas)
     if (parameterization %in% c("value", "both")) {
-        Y <- as.vector(Xtime %*% betas) + Ztime.b
-        Ys <- as.vector(Xs %*% betas) + Zsb
+        Y <- as.vector(Xtime %*% betas) + grid$Ztime.b
+        Ys <- as.vector(Xs %*% betas) + grid$Zsb
         WintF.vl.alph <- c(WintF.vl %*% alpha)
         Ws.intF.vl.alph <- c(Ws.intF.vl %*% alpha)
         eta.t <- eta.tw2 + eta.tw1 + WintF.vl.alph * Y
         eta.s <- Ws.intF.vl.alph * Ys
     }
     if (parameterization %in% c("slope", "both")) {
-        Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
+        Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + grid$Ztime.b.deriv
+        Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + grid$Zsb.deriv
         WintF.sl.alph <- c(WintF.sl %*% Dalpha)
         Ws.intF.sl.alph <- c(Ws.intF.sl %*% Dalpha)
         eta.t <- if (parameterization == "both")
@@ -23,7 +23,7 @@ function (betas) {
         else
             Ws.intF.sl.alph * Ys.deriv
     }
-    mu.y <- eta.yx + Ztb
+    mu.y <- eta.yx + grid$Ztb
     logNorm <- dnorm(y, mu.y, sigma, TRUE)
     log.p.yb <- rowsum(logNorm, id)
     log.hazard <- eta.t

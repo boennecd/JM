@@ -6,6 +6,8 @@ gh_rule <- function(order, dimension) {
         order^dimension > .Machine$integer.max)
         stop("'GHk' must be a positive integer with a representable grid size.")
     rule <- quadLik::hermite_rule(order = order)
+    if (any(rule$w == 0))
+        stop("Some Gauss-Hermite weights rounded to zero. Reduce 'GHk'.")
     # Keep the first coordinate fastest and the nodes in descending order.
     index <- rev(x = seq_len(length.out = order))
     weight <- exp(x = log(x = rule$w) - dnorm(x = rule$x, log = TRUE))
@@ -28,7 +30,16 @@ gh_products <- function(b) {
 }
 
 gh_grid <- function(control, dimension) {
-    rule <- gh_rule(order = control$GHk, dimension = dimension)
+    if (is.null(x = control$genz.level)) {
+        rule <- gh_rule(order = control$GHk, dimension = dimension)
+    } else {
+        rule <- genz_rule(dimension = dimension, level = control$genz.level)
+        # Sparse weights can be negative. Remove only the normal density.
+        rule$w <- rule$w * exp(x = dimension * log(x = 2 * pi) / 2 +
+                               rowSums(x = rule$points^2) / 2)
+    }
+    if (control$typeGH == "fully-adaptive")
+        return(rule)
     if (control$typeGH == "simple") {
         b <- tcrossprod(x = rule$points, y = control$inv.chol.VC)
         dimnames(b) <- NULL
@@ -74,6 +85,12 @@ gh_integral <- function(grid, conditional, D, moments) {
     peak[is.infinite(x = peak)] <- 0
     scaled <- exp(x = joint - peak)
     total <- c(scaled %*% grid$w)
+    if (any(!is.finite(x = total) | total <= 0)) {
+        if (!moments)
+            return(-Inf)
+        stop("Nonpositive or nonfinite quadrature integral. ",
+             "Check the starting values, use more points or change the rule.")
+    }
     logLik <- peak + log(x = total) + grid$log.jacobian
     if (!moments)
         return(logLik)
