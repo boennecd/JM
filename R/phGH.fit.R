@@ -4,55 +4,40 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
     logT <- as.vector(y$logT)
     d <- as.vector(y$d)
     y <- as.vector(y$y)
-    # design matrices
-    X <- x$X
-    Xtime <- x$Xtime
-    Xtime2 <- x$Xtime2
-    Z <- x$Z
-    Ztime <- x$Ztime
-    Ztime2 <- x$Ztime2
+    # Design matrices retained for coefficient names and fitted values.
+    Z <- dropAttr(mat = x$Z)
+    Ztime <- dropAttr(mat = x$Ztime)
+    Ztime2 <- dropAttr(mat = x$Ztime2)
     WW <- x$W
-    WintF.vl <- x$WintF.vl
-    WintF.sl <- x$WintF.sl
-    Ws.intF.vl <- x$Ws.intF.vl
-    Ws.intF.sl <- x$Ws.intF.sl
-    dimnames(X) <- dimnames(Xtime) <- dimnames(Xtime2) <- NULL
-    dimnames(Z) <- dimnames(Ztime) <- dimnames(Ztime2) <- dimnames(WW) <- NULL
-    attr(X, "assign") <- attr(X, "contrasts") <- NULL
-    attr(Xtime, "assign") <- attr(Xtime, "contrasts") <- NULL
-    attr(Xtime2, "assign") <- attr(Xtime2, "contrasts") <- NULL    
-    attr(Z, "assign") <- attr(Ztime, "assign") <- NULL
-    WintF.vl <- dropAttr(WintF.vl); WintF.sl <- dropAttr(WintF.sl)
-    Ws.intF.vl <- dropAttr(Ws.intF.vl); Ws.intF.sl <- dropAttr(Ws.intF.sl)
     # sample size settings
-    ncx <- ncol(X)
+    ncx <- ncol(x = x$X)
     ncz <- ncol(Z)
     ncww <- if (is.null(WW)) 0 else ncol(WW)
     n <- length(logT)
     N <- length(y)
     ni <- as.vector(tapply(id, id, length))
     # crossproducts and others
-    XtX <- crossprod(X)
     ZtZ <- lapply(split(Z, id), function (x) crossprod(matrix(x, ncol = ncz)))
     names(ZtZ) <- NULL
     ZtZ <- matrix(unlist(ZtZ), n, ncz * ncz, TRUE)
-    outer.Ztime <- lapply(1:n, function (x) Ztime[x, ] %o% Ztime[x, ])
     Time <- exp(logT)
     unqT <- sort(unique(Time[d == 1]))
     indT <- x$indT
-    unq.indT <- unique(indT)
     nk <- as.vector(sapply(split(indT, indT), length))
     ind.L1 <- unlist(lapply(nk, seq, from = 1))
     ind.L2 <- colSums(d * outer(Time, unqT, "=="))
     ind.T0 <- match(Time, unqT)
     # Random-effects quadrature
     rule <- gh_grid(control = control, dimension = ncz)
-    wGH <- rule$w
-    k <- length(x = wGH)
-    grid_for <- grid_factory(rule = rule, x = x, y = y, id = id, d = d, gram = ZtZ,
+    log.weight <- function(b) log(x = b[ind.L1])
+    evaluate <- joint_kernel(rule = rule, x = x, y = y, id = id, d = d, gram = ZtZ,
         event = seq_len(length.out = n), risk = indT, derivForm = derivForm,
         parameterization = parameterization, model = "cox",
-        log.weight = function(b) log(x = b[ind.L1]))
+        log.weight = log.weight, log.event = function(b) {
+            result <- log(x = b[ind.T0])
+            result[is.na(x = ind.T0)] <- 0
+            result
+        }, baseline.score = function(b, z) NULL)
     # initial values
     betas <- as.vector(initial.values$betas)
     sigma <- initial.values$sigma
@@ -63,7 +48,6 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
     diag.D <- !is.matrix(D)
     if (!diag.D) dimnames(D) <- NULL else names(D) <- NULL
     # fix environments for functions
-    environment(opt.survPH) <- environment(gr.survPH) <- environment(gr.longPH) <- environment()
     environment(LogLik.phGH) <- environment(Score.phGH) <- environment()
     old <- options(warn = (-1))
     on.exit(options(old))
@@ -81,36 +65,9 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         B.mat[it,] <- D
         
         for (attempt in 1:2) {
-            # linear predictors
-            grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
-                             alpha = alpha, Dalpha = NULL, baseline = lambda0)
-            eta.yx <- as.vector(X %*% betas)
-            eta.yxT <- as.vector(Xtime %*% betas)
-            eta.yxT2 <- as.vector(Xtime2 %*% betas)
-            Y <- eta.yxT + grid$Ztime.b
-            Y2 <- eta.yxT2 + grid$Zsb
-            eta.tw <- if (!is.null(WW)) as.vector(WW %*% gammas) else rep(0, n)
-            eta.t <- eta.tw + alpha * Y
-            eta.s <- alpha * Y2
-            exp.eta.s <- exp(eta.s)
-
             # E-step
-            mu.y <- eta.yx + grid$Ztb
-            logNorm <- dnorm(y, mu.y, sigma, TRUE)
-            log.p.yb <- rowsum(logNorm, id); dimnames(log.p.yb) <- NULL
-            log.lambda0T <- log(lambda0[ind.T0])
-            log.lambda0T[is.na(log.lambda0T)] <- 0
-            log.hazard <- log.lambda0T + eta.t
-            S <- matrix(0, n, k)
-            S[unq.indT, ] <- rowsum(lambda0[ind.L1] * exp.eta.s, indT, reorder = FALSE); dimnames(S) <- NULL
-            log.survival <- - exp(eta.tw) * S
-            log.p.tb <- d * log.hazard + log.survival
-            posterior <- gh_integral(grid = grid, conditional = log.p.yb + log.p.tb,
-                                     D = D, moments = TRUE)
-            p.byt <- posterior$density
-            post.b <- posterior$mean
-            post.vb <- posterior$variance
-
+            posterior <- evaluate(betas = betas, sigma = sigma, D = D, gammas = gammas,
+                                  alpha = alpha, Dalpha = NULL, baseline = lambda0)
             lgLik[it] <- sum(posterior$logLik)
             if (it <= 5 || lgLik[it] > lgLik[it - 1] || attempt == 2L)
                 break
@@ -146,22 +103,21 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
                
         # M-step
         if (it > 2) {
-            Zb <- rowSums(Z * post.b[id, ], na.rm = TRUE)
-            mu <- y - eta.yx
-            tr.tZZvarb <- sum(ZtZ * post.vb, na.rm = TRUE)
-            sigman <- sqrt(c(crossprod(mu, mu - 2 * Zb) + crossprod(Zb) + tr.tZZvarb) / N)
+            sigman <- sqrt(x = posterior$rss / N)
             Dn <- matrix(data = colMeans(x = posterior$second, na.rm = TRUE),
                          nrow = ncz, ncol = ncz)
             Dn <- if (diag.D) diag(Dn) else 0.5 * (Dn + t(Dn))
-            Hbetas <- nearPD(fd.vec(betas, gr.longPH))
-            scbetas <- gr.longPH(betas)
+            Hbetas <- nearPD(M = posterior$hessian())
+            scbetas <- posterior$beta
             betasn <- betas - c(solve(Hbetas, scbetas))
             thetas <- c(gammas, alpha)
-            Hthetas <- nearPD(fd.vec(thetas, gr.survPH))
-            scthetas <- gr.survPH(thetas)
-            thetasn <- thetas - c(solve(Hthetas, scthetas))
+            gradient <- function(par)
+                posterior$expected(g = par[seq_len(length.out = ncww)],
+                                   a = par[ncww + 1L], da = NULL, b = lambda0)$score
+            Hthetas <- nearPD(M = fd.vec(x = thetas, f = gradient))
+            thetasn <- thetas - c(solve(a = Hthetas, b = posterior$survival$score))
         }
-        ee <- c((exp.eta.s * exp(eta.tw[indT]) * p.byt[indT, ]) %*% wGH)
+        ee <- posterior$survival$hazard / lambda0[ind.L1]
         lambda0n <- ind.L2 / as.vector(tapply(ee, ind.L1, sum, na.rm = TRUE))
         
         # update parameter values

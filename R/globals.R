@@ -1,7 +1,7 @@
 
 if (getRversion() >= '2.15.1') globalVariables(c('X', 'Xtime', 'WW', 'gammas', 'parameterization', 'Xs', 'Zsb', 'Ws.intF.vl', 'alpha', 'Xs.deriv', 'indFixed', 'Zsb.deriv',
 'Ws.intF.sl', 'Dalpha', 'wk', 'P', 'XtX', 'sigma', 'id.GK', 'd', 'sigma.t', 'ncx', 'p.byt', 'wGH', 'eta.tw', 'xi', 'ind.K', 'wkP', 'eta.tw1', 'eta.ws', 'idT', 'log.st',
-'lambda0.', 'indT', 'p.byt.', 'ncww', 'diag.D', 'Xtime2', 'Ztime.b', 'Ztime2.b', 'n', 'Ztb', 'y', 'id', 'ind.T0', 'k', 'unq.indT', 'ind.L1', 'control', 'b', 'ncz', 'grid', 'grid_for',
+'lambda0.', 'indT', 'p.byt.', 'ncww', 'diag.D', 'Xtime2', 'Ztime.b', 'Ztime2.b', 'n', 'Ztb', 'y', 'id', 'ind.T0', 'k', 'unq.indT', 'ind.L1', 'control', 'b', 'ncz', 'grid', 'grid_for', 'evaluate',
 'list.thetas', 'WintF.vl', 'Xtime.deriv', 'Ztime.b.deriv', 'WintF.sl', 'ind.D', 'W1', 'W2', 'W2s', 'scaleWB', 'logT', 'object', 'obs.times', 'Z', 'LongFormat',
 'Ztime', 'Ztime.deriv', 'method', 'Zs', 'Zs.deriv', 'st', 'type', 'M', 'return.data', 'ni', 'data.id', 'timeVar', 'TermsX', 'TermsZ', 'formYx', 'formYz', 'TermsX.deriv',
 'TermsZ.deriv', 'derivForm', 'Q', 'betas.new', 'indRandom', 'alpha.new', 'Dalpha.new', 'W', 'gammas.new', 'sigma.t.new', 'strt', 'gammas.bs.new', 'i', 'xi.new', 'lambda0',

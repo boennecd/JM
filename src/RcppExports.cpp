@@ -42,10 +42,85 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// tensor_rule
+Rcpp::List tensor_rule(int dimension, int order);
+RcppExport SEXP _JM_tensor_rule(SEXP dimensionSEXP, SEXP orderSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type dimension(dimensionSEXP);
+    Rcpp::traits::input_parameter< int >::type order(orderSEXP);
+    rcpp_result_gen = Rcpp::wrap(tensor_rule(dimension, order));
+    return rcpp_result_gen;
+END_RCPP
+}
+// integrate_joint
+SEXP integrate_joint(const arma::mat& b, const arma::mat& conditional, const arma::vec& prior, const arma::vec& correction, const arma::vec& jacobian, const arma::vec& weights, int order, int level, bool fixed, bool moments);
+RcppExport SEXP _JM_integrate_joint(SEXP bSEXP, SEXP conditionalSEXP, SEXP priorSEXP, SEXP correctionSEXP, SEXP jacobianSEXP, SEXP weightsSEXP, SEXP orderSEXP, SEXP levelSEXP, SEXP fixedSEXP, SEXP momentsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::mat& >::type b(bSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type conditional(conditionalSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type prior(priorSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type correction(correctionSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type jacobian(jacobianSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< int >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< int >::type level(levelSEXP);
+    Rcpp::traits::input_parameter< bool >::type fixed(fixedSEXP);
+    Rcpp::traits::input_parameter< bool >::type moments(momentsSEXP);
+    rcpp_result_gen = Rcpp::wrap(integrate_joint(b, conditional, prior, correction, jacobian, weights, order, level, fixed, moments));
+    return rcpp_result_gen;
+END_RCPP
+}
+// survival_terms
+Rcpp::List survival_terms(Rcpp::IntegerVector subject, Rcpp::IntegerVector risk, Rcpp::NumericVector d, Rcpp::NumericVector event_offset, Rcpp::NumericVector risk_offset, Rcpp::List value, Rcpp::List slope, Rcpp::NumericVector alpha, Rcpp::NumericVector dalpha, bool aft, double shape, int n, int k, Rcpp::NumericMatrix mass);
+RcppExport SEXP _JM_survival_terms(SEXP subjectSEXP, SEXP riskSEXP, SEXP dSEXP, SEXP event_offsetSEXP, SEXP risk_offsetSEXP, SEXP valueSEXP, SEXP slopeSEXP, SEXP alphaSEXP, SEXP dalphaSEXP, SEXP aftSEXP, SEXP shapeSEXP, SEXP nSEXP, SEXP kSEXP, SEXP massSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type subject(subjectSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type risk(riskSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type d(dSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type event_offset(event_offsetSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type risk_offset(risk_offsetSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type value(valueSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type slope(slopeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type dalpha(dalphaSEXP);
+    Rcpp::traits::input_parameter< bool >::type aft(aftSEXP);
+    Rcpp::traits::input_parameter< double >::type shape(shapeSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type mass(massSEXP);
+    rcpp_result_gen = Rcpp::wrap(survival_terms(subject, risk, d, event_offset, risk_offset, value, slope, alpha, dalpha, aft, shape, n, k, mass));
+    return rcpp_result_gen;
+END_RCPP
+}
+// add_longitudinal
+Rcpp::NumericMatrix add_longitudinal(Rcpp::NumericMatrix survival, Rcpp::NumericVector residual, Rcpp::NumericMatrix random, Rcpp::IntegerVector id, double sigma);
+RcppExport SEXP _JM_add_longitudinal(SEXP survivalSEXP, SEXP residualSEXP, SEXP randomSEXP, SEXP idSEXP, SEXP sigmaSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type survival(survivalSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type residual(residualSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type random(randomSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type id(idSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    rcpp_result_gen = Rcpp::wrap(add_longitudinal(survival, residual, random, id, sigma));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_JM_adaptive_nodes", (DL_FUNC) &_JM_adaptive_nodes, 9},
     {"_JM_genz_rule", (DL_FUNC) &_JM_genz_rule, 2},
+    {"_JM_tensor_rule", (DL_FUNC) &_JM_tensor_rule, 2},
+    {"_JM_integrate_joint", (DL_FUNC) &_JM_integrate_joint, 10},
+    {"_JM_survival_terms", (DL_FUNC) &_JM_survival_terms, 14},
+    {"_JM_add_longitudinal", (DL_FUNC) &_JM_add_longitudinal, 5},
     {NULL, NULL, 0}
 };
 

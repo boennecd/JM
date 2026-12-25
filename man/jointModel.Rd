@@ -171,8 +171,9 @@ EM algorithm is used. During the EM iterations, convergence is declared if eithe
 log-likelihood function. The values for \eqn{tol_1}, \eqn{tol_2} and \eqn{tol_3} are specified via the \code{control} argument. During the 
 quasi-Newton iterations, the default convergence criteria of either \code{optim()} or \code{nlminb()} are used.
 
-The \pkg{quadLik} package supplies the Gauss-Hermite and Genz-Keister
-rules for the random effects. The fixed rule scales the nodes with the
+The C++ code uses \pkg{quadLik} to integrate the joint likelihood and
+posterior moments with Gauss-Hermite or Genz-Keister quadrature.
+The fixed rule scales the nodes with the
 random-effects covariance from the longitudinal model. The pseudo-adaptive
 rule uses each subject's conditional mean and covariance from that model.
 Both grids stay fixed during optimization.

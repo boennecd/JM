@@ -80,7 +80,9 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                                a = a, shape = shape)
         grid$fixed <- FALSE
         grid$w <- rule$w
-        grid$products <- gh_products(b = grid$b)
+        grid$order <- rule$order
+        grid$level <- rule$level
+        grid$correction <- rule$correction
         predictors(grid = grid)
     }
 }

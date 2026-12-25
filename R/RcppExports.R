@@ -8,3 +8,19 @@ adaptive_nodes <- function(points, linear, gram, prior, design, offset, id, a, s
 genz_rule <- function(dimension, level) {
     .Call(`_JM_genz_rule`, dimension, level)
 }
+
+tensor_rule <- function(dimension, order) {
+    .Call(`_JM_tensor_rule`, dimension, order)
+}
+
+integrate_joint <- function(b, conditional, prior, correction, jacobian, weights, order, level, fixed, moments) {
+    .Call(`_JM_integrate_joint`, b, conditional, prior, correction, jacobian, weights, order, level, fixed, moments)
+}
+
+survival_terms <- function(subject, risk, d, event_offset, risk_offset, value, slope, alpha, dalpha, aft, shape, n, k, mass) {
+    .Call(`_JM_survival_terms`, subject, risk, d, event_offset, risk_offset, value, slope, alpha, dalpha, aft, shape, n, k, mass)
+}
+
+add_longitudinal <- function(survival, residual, random, id, sigma) {
+    .Call(`_JM_add_longitudinal`, survival, residual, random, id, sigma)
+}

@@ -466,7 +466,7 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
     }
     # remove objects
     rmObjs <- c(names(x), "y.long", "mfX", "mfZ", "data.id2")
-    rm(list = rmObjs); gc()
+    rm(list = rmObjs)
     # joint model fit
     out <- switch(method,
         "Cox-PH-GH" = phGH.fit(x, y, id, initial.values, parameterization, derivForm, con),
