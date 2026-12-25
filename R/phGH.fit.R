@@ -196,9 +196,12 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         lambda0 <- lambda0n
     }
     thetas <- c(betas, log(sigma), gammas, alpha, if (diag.D) log(D) else chol.transf(D))
-    lgLik <- lgLik[it]
-    # calculate Score vector
-    Score <- Score.phGH(thetas)
+    # The last M-step can change the parameters after the last E-step.
+    final <- Score.phGH(thetas = thetas, return.fit = TRUE)
+    Score <- final$score
+    lgLik <- final$logLik
+    post.b <- final$mean
+    post.vb <- final$variance
     # calculate Hessian matrix
     if (control$verbose) cat("\ncalculating Hessian...\n")
     Hessian <- if (control$numeriDeriv == "fd") {

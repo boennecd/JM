@@ -51,6 +51,7 @@ gh_grid <- function(control, dimension) {
 gh_predictor <- function(grid, Z, id, columns = seq_len(length.out = ncol(x = Z))) {
     if (grid$fixed)
         return(tcrossprod(x = Z, y = grid$b[, columns, drop = FALSE]))
+    columns <- seq_len(length.out = ncol(x = grid$b))[columns]
     out <- 0
     for (j in seq_along(along.with = columns)) {
         values <- matrix(data = grid$b[, columns[j]], ncol = length(x = grid$w))

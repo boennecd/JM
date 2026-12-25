@@ -50,3 +50,13 @@ test_that(desc = "the order is a positive integer per random effect", code = {
             expect_equal(object = sum(rule$w * dnorm(x = x) * x^4), expected = 3)
     }
 })
+
+test_that(desc = "slope predictors select the same adaptive columns as a matrix", code = {
+    # Two subjects per node, with a different slope for each subject.
+    grid <- list(b = cbind(1:4, 5:8), w = c(1, 1), fixed = FALSE)
+    Z <- cbind(c(2, 1))
+    for (columns in list(2L, c(FALSE, TRUE), -1L)) {
+        actual <- gh_predictor(grid = grid, Z = Z, id = 1:2, columns = columns)
+        expect_equal(object = actual, expected = cbind(c(10, 6), c(14, 8)))
+    }
+})

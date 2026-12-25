@@ -7,7 +7,7 @@ test_that(desc = "Cox risk sets use each subject's pseudo-adaptive nodes", code 
                  data = event, x = TRUE)
     fit <- jointModel(lmeObject = mixed, survObject = cox, timeVar = "year",
                       method = "Cox-PH-aGH",
-                      control = list(GHk = 25L, iter.EM = 0L))
+                      control = list(GHk = 25L, iter.EM = 1L))
     par <- fit$coefficients
     jumps <- par$lambda0[, "basehaz"]
     times <- sort(x = unique(x = event$years[event$status2 == 1]))

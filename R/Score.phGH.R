@@ -1,5 +1,5 @@
 Score.phGH <-
-function (thetas) {
+function (thetas, return.fit = FALSE) {
     betas <- thetas[1:ncx]
     sigma <- exp(thetas[ncx + 1])
     gammas <- thetas[seq(ncx + 2, ncx + 1 + ncww)]
@@ -76,5 +76,9 @@ function (thetas) {
         J <- jacobian2(attr(D, "L"), ncz)
         drop(0.5 * (n * D1 - out) %*% J)
     }
-    c(score.y, score.t, score.b)
+    score <- c(score.y, score.t, score.b)
+    if (return.fit)
+        return(list(score = score, logLik = sum(posterior$logLik),
+                    mean = post.b, variance = post.vb))
+    score
 }
