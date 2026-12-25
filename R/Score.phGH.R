@@ -2,7 +2,7 @@ Score.phGH <-
 function (thetas, return.fit = FALSE) {
     betas <- thetas[1:ncx]
     sigma <- exp(thetas[ncx + 1])
-    gammas <- thetas[seq(ncx + 2, ncx + 1 + ncww)]
+    gammas <- thetas[ncx + 1L + seq_len(length.out = ncww)]
     alpha <- thetas[ncx + ncww + 2]
     D <- thetas[seq(ncx + ncww + 3, length(thetas))]
     D <- if (diag.D) exp(D) else chol.transf(D)
@@ -34,7 +34,7 @@ function (thetas, return.fit = FALSE) {
     p.byt <- posterior$density
     post.b <- posterior$mean
     post.vb <- posterior$variance
-    Zb <- if (ncz == 1) post.b[id] else rowSums(Z * post.b[id, ], na.rm = TRUE)
+    Zb <- rowSums(x = Z * post.b[id, , drop = FALSE], na.rm = TRUE)
     mu <- y - eta.yx
     tr.tZZvarb <- sum(ZtZ * post.vb, na.rm = TRUE)
     sc1 <- - crossprod(X, y - eta.yx - Zb) / sigma^2

@@ -212,9 +212,10 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
     }
     if (method == "ch-Laplace" && (!is.null(x = level) || con$typeGH == "fully-adaptive"))
         stop("The Laplace method does not use a quadrature grid.")
-    if (method != "ch-Laplace" && is.null(x = level) &&
-        con$typeGH == "simple" && isTRUE(x = con$GHk == 1) && con$iter.EM > 0)
-        stop("Fixed quadrature needs at least two points to estimate the variance.")
+    if (is.null(x = level) && isTRUE(x = con$GHk == 1) &&
+        (con$typeGH == "fully-adaptive" ||
+         (method != "ch-Laplace" && con$typeGH == "simple" && con$iter.EM > 0)))
+        stop("Use at least two Gauss-Hermite points to estimate the variance.")
     if (con$typeGH != "simple" && !"GHk" %in% namc) {
         con$GHk <- if (ncol(Z) <= 3 && nrow(Z) < 2000) 5 else 3
     }
@@ -474,6 +475,16 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
         "piecewise-PH-GH" = piecewisePHGH.fit(x, y, id, initial.values, parameterization, derivForm, con),
         "spline-PH-GH" = splinePHGH.fit(x, y, id, initial.values, parameterization, derivForm, con),
         "ch-Laplace" = chLaplace.fit(x, y, id, initial.values, b, parameterization, derivForm, con))
+    if (!is.null(x = level)) {
+        # Signed weights can give a positive likelihood but invalid moments.
+        q <- ncol(x = x$Z)
+        diagonal <- seq.int(from = 1L, to = q^2, by = q + 1L)
+        variance <- as.matrix(x = out$EB$post.vb)[, diagonal, drop = FALSE]
+        tolerance <- sqrt(x = .Machine$double.eps) * (1 + out$EB$post.b^2)
+        if (any(variance < -tolerance, na.rm = TRUE))
+            warning("Genz-Keister quadrature gave a negative posterior variance. ",
+                    "Check the fit with fully adaptive Gauss-Hermite quadrature.")
+    }
     # check for problems with the Hessian at convergence
     H <- out$Hessian
     if (any(is.na(H) | !is.finite(H))) {

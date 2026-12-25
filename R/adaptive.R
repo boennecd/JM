@@ -68,9 +68,9 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
             eta <- eta + gammas[1L]
             gammas <- gammas[-1L]
         }
-        if (length(x = gammas))
+        if (!is.null(x = x[["W"]]) && length(x = gammas))
             eta <- eta + c(x$W %*% gammas)
-        offset <- marker + eta[risk] + log.weight(baseline)
+        offset <- marker + eta[risk] + log.weight(b = baseline)
         shape <- if (model == "aft") baseline else 1
         a <- if (model == "aft") (shape - 1) * d else numeric(length = n)
         prior <- if (is.matrix(x = D)) solve(a = D) else diag(x = 1 / D, nrow = q)

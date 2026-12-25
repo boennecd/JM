@@ -116,7 +116,8 @@ jointModel(lmeObject, survObject, timeVar,
             sparse grid. This setting replaces \code{GHk} and works with all
             three values of \code{typeGH}.}
         \item{GHk}{A positive integer. This sets the number of Gauss-Hermite
-            points per random effect. Use at least two for fixed-grid EM fits.
+            points per random effect. Use at least two points for fixed-grid EM
+            fits and for fully adaptive quadrature.
             For example, \code{control = list(GHk = 7L)}
             gives 49 points for a random intercept and slope.
             With fewer than 2000 longitudinal measurements, the fixed rule uses
@@ -181,6 +182,8 @@ and the inverse negative Hessian of the log posterior for each subject.
 Both outcomes and the Gaussian prior contribute to the posterior.
 The fit updates these grids at each E-step and each joint likelihood
 or score evaluation. The M-step uses the grid from the preceding E-step.
+The score integrates the complete-data score at these nodes. At low orders,
+it can differ from the derivative of the approximate log likelihood.
 
 For example, use the following settings in \code{control} to compare
 four rules with the same model.
@@ -192,7 +195,9 @@ list(typeGH = "fully-adaptive", genz.level = 16L)
 }
 Level 16 gives 31 points in one dimension and 285 points in two dimensions.
 Genz-Keister weights can be negative. If a subject's integral is nonpositive,
-the optimizer rejects that trial or the fit stops. Check the estimates with
+the optimizer rejects that trial or the fit stops. A positive integral
+can still give a negative posterior variance. If you see this warning,
+check the estimates with
 a higher Gauss-Hermite order. The \code{GKk} control sets the separate
 Gauss-Kronrod rule for integration over time.
 

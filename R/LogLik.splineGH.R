@@ -3,7 +3,7 @@ function (thetas) {
     thetas <- relist(thetas, skeleton = list.thetas)
     betas <- thetas$betas
     sigma <- exp(thetas$log.sigma)
-    gammas <- thetas$gammas
+    gammas <- thetas[["gammas"]]
     gammas.bs <- thetas$gammas.bs
     alpha <- thetas$alpha
     Dalpha <- thetas$Dalpha

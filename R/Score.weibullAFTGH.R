@@ -51,7 +51,7 @@ function (thetas, return.fit = FALSE) {
     p.byt <- posterior$density
     post.b <- posterior$mean
     post.vb <- posterior$variance
-    Zb <- if (ncz == 1) post.b[id] else rowSums(Z * post.b[id, ], na.rm = TRUE)
+    Zb <- rowSums(x = Z * post.b[id, , drop = FALSE], na.rm = TRUE)
     mu <- y - eta.yx
     tr.tZZvarb <- sum(ZtZ * post.vb, na.rm = TRUE)
     sc1 <- - crossprod(X, y - eta.yx - Zb) / sigma^2

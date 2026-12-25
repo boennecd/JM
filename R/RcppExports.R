@@ -8,4 +8,3 @@ adaptive_nodes <- function(points, linear, gram, prior, design, offset, id, a, s
 genz_rule <- function(dimension, level) {
     .Call(`_JM_genz_rule`, dimension, level)
 }
-
