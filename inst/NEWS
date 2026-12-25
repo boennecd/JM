@@ -1,3 +1,33 @@
+Unreleased
+
+  * jointModel() uses quadLik for fixed and pseudo-adaptive Gauss-Hermite
+    quadrature. Install R 4.4.0 or later and quadLik 0.1.0 or later.
+    The GHk and typeGH controls keep their defaults.
+
+  * Set typeGH = "fully-adaptive" to update the grid from the joint
+    model during fitting. Set genz.level to an integer from 2 to 16 to
+    use a Genz-Keister sparse grid with any typeGH setting. The existing
+    "adaptive" setting still uses the longitudinal model only.
+
+  * The five quadrature methods now use C++ to evaluate the longitudinal
+    and survival terms. They integrate the likelihood and posterior
+    moments together and reuse the survival calculations for the score.
+    Fitting no longer forces a full garbage collection.
+
+  * Very small subject likelihoods now contribute to the log likelihood.
+
+  * Posterior estimates use the final parameters, including when EM
+    reaches the iteration limit.
+
+  * The score uses the random slope design when the model has a random
+    slope without a random intercept.
+
+  * The Cox methods start with baseline hazard increments at event times.
+    The pseudo-adaptive Cox method now uses each subject's grid at every
+    event time in the risk set. These changes can affect Cox estimates.
+
+==============================
+
 Changes in version: JM_1.4-7
 
   * Changed the definition of JM:::rmvt() to work under the shifted method (noted by Graeme Hickey).

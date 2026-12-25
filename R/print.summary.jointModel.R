@@ -104,9 +104,15 @@ function (x, digits = max(4, getOption("digits") - 4),
         cat("\nScale:", round(exp(x$"CoefTable-Event"[nrow(x$"CoefTable-Event"), 1]), digits), "\n")
     cat("\nIntegration:\n")
     GH <- x$method %in% c("ch-GH", "Cox-PH-GH", "weibull-PH-GH", "weibull-AFT-GH", "piecewise-PH-GH", "spline-PH-GH")
-    cat("method:", if (GH && x$control$typeGH == "simple") "Gauss-Hermite" 
-        else if (GH && x$control$typeGH != "simple") "(pseudo) adaptive Gauss-Hermite" else "Laplace")
-    if (GH) cat("\nquadrature points:", x$control$GHk, "\n") else cat("\n")
+    if (GH) {
+        mode <- switch(x$control$typeGH, simple = "fixed", adaptive = "pseudo-adaptive",
+                       "fully-adaptive" = "fully adaptive")
+        if (is.null(x = x$control$genz.level)) {
+            cat("method:", mode, "Gauss-Hermite\npoints per dimension:", x$control$GHk, "\n")
+        } else {
+            cat("method:", mode, "Genz-Keister\nlevel:", x$control$genz.level, "\n")
+        }
+    } else cat("method: Laplace\n")
     cat("\nOptimization:\n")
     cat("Convergence:", as.numeric(x$conv), "\n")
     cat("\n")

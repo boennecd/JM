@@ -4,107 +4,43 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
     logT <- as.vector(y$logT)
     d <- as.vector(y$d)
     y <- as.vector(y$y)
-    # design matrices
-    X <- x$X
-    Xtime <- x$Xtime
-    Xs <- x$Xs
-    Xtime.deriv <- x$Xtime.deriv
-    Xs.deriv <- x$Xs.deriv    
-    Z <- x$Z
-    Ztime <- x$Ztime
-    Zs <- x$Zs
-    Ztime.deriv <- x$Ztime.deriv
-    Zs.deriv <- x$Zs.deriv
-    W1 <- x$W
-    WW <- if (is.null(W1)) as.matrix(rep(1, length(logT))) else cbind(1, W1)
+    # Design matrices retained for coefficient names and fitted values.
+    Z <- dropAttr(mat = x$Z)
+    Ztime <- dropAttr(mat = x$Ztime)
+    Ztime.deriv <- dropAttr(mat = x$Ztime.deriv)
+    indRandom <- seq_len(length.out = ncol(x = Z))[derivForm$indRandom]
     WintF.vl <- x$WintF.vl
     WintF.sl <- x$WintF.sl
-    Ws.intF.vl <- x$Ws.intF.vl
-    Ws.intF.sl <- x$Ws.intF.sl
-    X <- dropAttr(X); Z <- dropAttr(Z); WW <- dropAttr(WW)
-    WintF.vl <- dropAttr(WintF.vl); WintF.sl <- dropAttr(WintF.sl)
-    Ws.intF.vl <- dropAttr(Ws.intF.vl); Ws.intF.sl <- dropAttr(Ws.intF.sl)
-    if (parameterization == "value") {
-        Xtime <- dropAttr(Xtime); Ztime <- dropAttr(Ztime); Xs <- dropAttr(Xs); Zs <- dropAttr(Zs)
-    } else if (parameterization == "slope") {
-        Xtime.deriv <- dropAttr(Xtime.deriv); Ztime.deriv <- dropAttr(Ztime.deriv)
-        Xs.deriv <- dropAttr(Xs.deriv); Zs.deriv <- dropAttr(Zs.deriv)
-    } else {
-        Xtime <- dropAttr(Xtime); Ztime <- dropAttr(Ztime); Xs <- dropAttr(Xs); Zs <- dropAttr(Zs)
-        Xtime.deriv <- dropAttr(Xtime.deriv); Ztime.deriv <- dropAttr(Ztime.deriv)
-        Xs.deriv <- dropAttr(Xs.deriv); Zs.deriv <- dropAttr(Zs.deriv)
-    }
-    indFixed <- derivForm$indFixed
-    indRandom <- derivForm$indRandom
+    W1 <- x$W
+    WW <- if (is.null(W1)) as.matrix(rep(1, length(logT))) else cbind(1, W1)
     # sample size settings
-    ncx <- ncol(X)
+    ncx <- ncol(x = x$X)
     ncz <- ncol(Z)
     ncww <- ncol(WW)
     n <- length(logT)
     N <- length(y)
     ni <- as.vector(tapply(id, id, length))
     # crossproducts and others
-    XtX <- crossprod(X)
     ZtZ <- lapply(split(Z, id), function (x) crossprod(matrix(x, ncol = ncz)))
     names(ZtZ) <- NULL
     ZtZ <- matrix(unlist(ZtZ), n, ncz * ncz, TRUE)
-    outer.Ztime <- lapply(1:n, function (x) Ztime[x, ] %o% Ztime[x, ])
-    # Gauss-Hermite quadrature rule components
-    GH <- gauher(control$GHk)
-    b <- as.matrix(expand.grid(rep(list(GH$x), ncz)))
-    k <- nrow(b)
-    wGH <- as.matrix(expand.grid(rep(list(GH$w), ncz)))    
-    wGH <- 2^(ncz/2) * apply(wGH, 1, prod) * exp(rowSums(b * b))
-    if (control$typeGH == "simple") {
-        b <- sqrt(2) * t(control$inv.chol.VC %*% t(b))
-        wGH <- wGH * control$det.inv.chol.VC
-    } else { 
-        b <- sqrt(2) * b
-       VCdets <- control$det.inv.chol.VCs
-    }
-    dimnames(b) <- NULL
-    b2 <- if (ncz == 1) b * b else t(apply(b, 1, function (x) x %o% x))
-    Ztb <- Z %*% t(b)
-    if (parameterization %in% c("value", "both")) {
-        Ztime.b <- Ztime %*% t(b)
-        Zsb <- Zs %*% t(b)
-    }
-    if (parameterization %in% c("slope", "both")) {
-        if (length(indRandom) > 1 || indRandom) {
-            Ztime.b.deriv <- Ztime.deriv %*% t(b[, indRandom, drop = FALSE])
-            Zsb.deriv <- Zs.deriv %*% t(b[, indRandom, drop = FALSE])
-        } else {
-            Ztime.b.deriv <- matrix(0, nrow(Ztime.deriv), k)
-            Zsb.deriv <- matrix(0, nrow(Zs.deriv), k)
-        }
-    }
     # Gauss-Kronrod rule
     st <- x$st
     log.st <- log(st)
     wk <- rep(x$wk, length(logT))
     P <- as.vector(x$P)
     id.GK <- rep(seq_along(logT), each = control$GKk)
-    # pseudo-adaptive Gauss-Hermite
-    if (control$typeGH != "simple") {
-        lis.b <- vector("list", n)
-        for (i in 1:n)
-            lis.b[[i]] <- t(control$inv.chol.VCs[[i]] %*% t(b)) + 
-                rep(control$ranef[i, ], each = k)
-        lis.b2 <- lapply(lis.b, function (b) if (ncz == 1) b * b else
-            t(apply(b, 1, function (x) x %o% x)))
-        for (i in 1:n) {
-            Ztb[id == i, ] <- Z[id == i, , drop = FALSE] %*% t(lis.b[[i]])
-            if (parameterization %in% c("value", "both")) {
-                Ztime.b[i, ] <- Ztime[i, , drop = FALSE] %*% t(lis.b[[i]])
-                Zsb[id.GK == i, ] <- Zs[id.GK == i, ] %*% t(lis.b[[i]])
-            }
-            if (parameterization %in% c("slope", "both") && 
-                    (length(indRandom) > 1 || indRandom)) {
-                Ztime.b.deriv[i, ] <- Ztime.deriv[i, , drop = FALSE] %*% t(lis.b[[i]][, indRandom, drop = FALSE])
-                Zsb.deriv[id.GK == i, ] <- Zs.deriv[id.GK == i, ] %*% t(lis.b[[i]][, indRandom, drop = FALSE])
-            }            
-        }
-    }
+    # Random-effects quadrature
+    rule <- gh_grid(control = control, dimension = ncz)
+    log.wkP <- log(x = wk * P[id.GK])
+    log.weight <- function(b) log.wkP + log(x = b) + (b - 1) * log.st
+    evaluate <- joint_kernel(rule = rule, x = x, y = y, id = id, d = d, gram = ZtZ,
+        event = seq_len(length.out = n), risk = id.GK, derivForm = derivForm,
+        parameterization = parameterization, model = "weibull",
+        log.weight = log.weight, log.event = function(b) log(x = b) + (b - 1) * logT,
+        baseline.score = function(b, z)
+            sum(z$hazard * (1 + b * log.st)) - sum(d * (1 + b * logT)),
+        fixed.shape = scaleWB)
     # initial values
     betas <- as.vector(initial.values$betas)
     sigma <- initial.values$sigma
@@ -116,8 +52,6 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
     diag.D <- !is.matrix(D)
     if (!diag.D) dimnames(D) <- NULL else names(D) <- NULL
     # fix environments for functions
-    environment(opt.survWB) <- environment(gr.survWB) <- environment()
-    environment(opt.longWB) <- environment(gr.longWB) <- environment(H.longWB) <- environment()
     environment(LogLik.weibullGH) <- environment(Score.weibullGH) <- environment()
     old <- options(warn = (-1))
     on.exit(options(old))
@@ -138,69 +72,10 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
             "slope" = c(gammas, Dalpha, sigma.t), "both" = c(gammas, alpha, Dalpha, sigma.t))
         B.mat[it,] <- D
         
-        # linear predictors
-        eta.yx <- as.vector(X %*% betas)
-        eta.tw <- as.vector(WW %*% gammas)
-        if (parameterization %in% c("value", "both")) {
-            Y <- as.vector(Xtime %*% betas) + Ztime.b
-            Ys <- as.vector(Xs %*% betas) + Zsb
-            eta.t <- eta.tw + c(WintF.vl %*% alpha) * Y
-            eta.s <- c(Ws.intF.vl %*% alpha) * Ys
-        }
-        if (parameterization %in% c("slope", "both")) {
-            Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-            Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
-            eta.t <- if (parameterization == "both")
-                eta.t + c(WintF.sl %*% Dalpha) * Y.deriv
-            else
-                eta.tw + c(WintF.sl %*% Dalpha) * Y.deriv
-            eta.s <- if (parameterization == "both")
-                eta.s + c(Ws.intF.sl %*% Dalpha) * Ys.deriv
-            else
-                c(Ws.intF.sl %*% Dalpha) * Ys.deriv
-        }
-        
         # E-step
-        mu.y <- eta.yx + Ztb
-        logNorm <- dnorm(y, mu.y, sigma, TRUE)
-        log.p.yb <- rowsum(logNorm, id, reorder = FALSE); dimnames(log.p.yb) <- NULL
-        log.hazard <- log(sigma.t) + (sigma.t - 1) * logT + eta.t        
-        log.survival <- - exp(eta.tw) * P * rowsum(wk * exp(log(sigma.t) + 
-            (sigma.t - 1) * log.st + eta.s), id.GK, reorder = FALSE)
-        dimnames(log.survival) <- NULL
-        log.p.tb <- d * log.hazard + log.survival
-        log.p.b <- if (control$typeGH == "simple") {
-            rep(dmvnorm(b, rep(0, ncz), D, TRUE), each = n)
-        } else {
-            matrix(dmvnorm(do.call(rbind, lis.b), rep(0, ncz), D, TRUE), n, k, byrow = TRUE)
-        }
-        p.ytb <- exp(log.p.yb + log.p.tb + log.p.b)
-        if (control$typeGH != "simple")
-            p.ytb <- p.ytb * VCdets
-        p.yt <- c(p.ytb %*% wGH)
-        p.byt <- p.ytb / p.yt
-        post.b <- if (control$typeGH == "simple") {
-            p.byt %*% (b * wGH)
-        } else {
-            sapply(seq_len(ncz), function (i)
-                (p.byt * t(sapply(lis.b, "[", seq_len(k), i))) %*% wGH)
-        }
-        post.vb <- if (control$typeGH == "simple") { 
-            if (ncz == 1) {
-                c(p.byt %*% (b2 * wGH)) - c(post.b * post.b)
-            } else {
-                (p.byt %*% (b2 * wGH)) - t(apply(post.b, 1, function (x) x %o% x))
-            }
-        } else {
-            dd <- sapply(seq_len(ncz^2), function (i)
-                (p.byt * t(sapply(lis.b2, "[", seq_len(k), i))) %*% wGH)
-            bb <- apply(post.b, 1, function (x) x %o% x)
-            dd - if (ncz == 1) c(bb) else t(bb)
-        }
-        
-        # compute log-likelihood
-        log.p.yt <- log(p.yt)
-        lgLik[it] <- sum(log.p.yt[is.finite(log.p.yt)], na.rm = TRUE)
+        posterior <- evaluate(betas = betas, sigma = sigma, D = D, gammas = gammas,
+                              alpha = alpha, Dalpha = Dalpha, baseline = sigma.t)
+        lgLik[it] <- sum(posterior$logLik)
         
         # print results if verbose
         if (control$verbose) {
@@ -233,25 +108,20 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
         if (iter == 0) break
         
         # M-step
-        Zb <- rowSums(Z * post.b[id, ], na.rm = TRUE)
-        mu <- y - eta.yx
-        tr.tZZvarb <- sum(ZtZ * post.vb, na.rm = TRUE)
-        sigman <- sqrt(c(crossprod(mu, mu - 2 * Zb) + crossprod(Zb) + tr.tZZvarb) / N)
-        Dn <- if (control$typeGH == "simple") {
-            matrix(colMeans(p.byt %*% (b2 * wGH), na.rm = TRUE), ncz, ncz)
-        } else {
-            matrix(colMeans(dd, na.rm = TRUE), ncz, ncz)
-        }
+        sigman <- sqrt(x = posterior$rss / N)
+        Dn <- matrix(data = colMeans(x = posterior$second, na.rm = TRUE),
+                     nrow = ncz, ncol = ncz)
         Dn <- if (diag.D) diag(Dn) else 0.5 * (Dn + t(Dn))
-        Hbetas <- nearPD(H.longWB(betas))
-        scbetas <- gr.longWB(betas)
+        Hbetas <- nearPD(M = posterior$hessian())
+        scbetas <- posterior$beta
         betasn <- betas - c(solve(Hbetas, scbetas))
         list.thetas <- list(gammas = gammas, alpha = alpha, Dalpha = Dalpha, log.sigma.t = log(sigma.t))
         if (!is.null(scaleWB))
             list.thetas$log.sigma.t <- NULL
         list.thetas <- list.thetas[!sapply(list.thetas, is.null)]
         thetas <- unlist(as.relistable(list.thetas))
-        optz.surv <- optim(thetas, opt.survWB, gr.survWB, method = "BFGS", 
+        optz.surv <- survival_update(thetas = thetas, skeleton = list.thetas,
+            posterior = posterior, baseline = sigma.t,
             control = list(maxit = if (it < 5) 20 else 5, 
                 parscale = if (it < 5) rep(0.01, length(thetas)) else rep(0.1, length(thetas))))
         thetasn <- relist(optz.surv$par, skeleton = list.thetas)
@@ -298,68 +168,15 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
             D <- thetas$D
             D <- if (diag.D) exp(D) else chol.transf(D)
             it <- it + if (control$optimizer == "optim") out$counts[1] else out$iterations
-            # compute posterior moments for thetas after quasi-Newton
-            eta.yx <- as.vector(X %*% betas)
-            eta.tw <- as.vector(WW %*% gammas)
-            if (parameterization %in% c("value", "both")) {
-                Y <- as.vector(Xtime %*% betas) + Ztime.b
-                Ys <- as.vector(Xs %*% betas) + Zsb
-                eta.t <- eta.tw + c(WintF.vl %*% alpha) * Y
-                eta.s <- c(Ws.intF.vl %*% alpha) * Ys
-            }
-            if (parameterization %in% c("slope", "both")) {
-                Y.deriv <- as.vector(Xtime.deriv %*% betas[indFixed]) + Ztime.b.deriv
-                Ys.deriv <- as.vector(Xs.deriv %*% betas[indFixed]) + Zsb.deriv
-                eta.t <- if (parameterization == "both")
-                    eta.t + c(WintF.sl %*% Dalpha) * Y.deriv
-                else
-                    eta.tw + c(WintF.sl %*% Dalpha) * Y.deriv
-                eta.s <- if (parameterization == "both")
-                    eta.s + c(Ws.intF.sl %*% Dalpha) * Ys.deriv
-                else
-                    c(Ws.intF.sl %*% Dalpha) * Ys.deriv
-            }
-            exp.eta.tw <- exp(eta.tw)
-            mu.y <- eta.yx + Ztb
-            logNorm <- dnorm(y, mu.y, sigma, TRUE)
-            log.p.yb <- rowsum(logNorm, id)
-            log.hazard <- log(sigma.t) + (sigma.t - 1) * logT + eta.t
-            log.survival <- - exp.eta.tw * P * rowsum(wk * exp(log(sigma.t) + (sigma.t - 1) * log.st + eta.s), id.GK, reorder = FALSE)
-            dimnames(log.survival) <- NULL
-            log.p.tb <- d * log.hazard + log.survival            
-            log.p.b <- if (control$typeGH == "simple") {
-                rep(dmvnorm(b, rep(0, ncz), D, TRUE), each = n)
-            } else {
-                matrix(dmvnorm(do.call(rbind, lis.b), rep(0, ncz), D, TRUE), n, k, byrow = TRUE)
-            }
-            p.ytb <- exp(log.p.yb + log.p.tb + log.p.b)
-            if (control$typeGH != "simple")
-                p.ytb <- p.ytb * VCdets
-            p.yt <- c(p.ytb %*% wGH)
-            p.byt <- p.ytb / p.yt
-            post.b <- if (control$typeGH == "simple") {
-                p.byt %*% (b * wGH)
-            } else {
-                sapply(seq_len(ncz), function (i)
-                    (p.byt * t(sapply(lis.b, "[", seq_len(k), i))) %*% wGH)
-            }
-            post.vb <- if (control$typeGH == "simple") { 
-                if (ncz == 1) {
-                    c(p.byt %*% (b2 * wGH)) - c(post.b * post.b)
-                } else {
-                    (p.byt %*% (b2 * wGH)) - t(apply(post.b, 1, function (x) x %o% x))
-                }
-            } else {
-                dd <- sapply(seq_len(ncz^2), function (i)
-                    (p.byt * t(sapply(lis.b2, "[", seq_len(k), i))) %*% wGH)
-                bb <- apply(post.b, 1, function (x) x %o% x)
-                dd - if (ncz == 1) c(bb) else t(bb)
-            }
-            Zb <- if (ncz == 1) post.b[id] else rowSums(Z * post.b[id, ], na.rm = TRUE)
         }
     }
-    # calculate Score vector
-    Score <- Score.weibullGH(unlist(thetas))
+    # Reuse the score evaluation at the final parameters, including when
+    # EM stopped immediately after an M-step.
+    final <- Score.weibullGH(thetas = unlist(x = thetas), return.fit = TRUE)
+    Score <- final$score
+    lgLik <- final$logLik
+    post.b <- final$mean
+    post.vb <- final$variance
     # calculate Hessian matrix
     Hessian <- if (control$numeriDeriv == "fd") {
         fd.vec(unlist(thetas), Score.weibullGH, eps = control$eps.Hes)
@@ -399,7 +216,7 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
     colnames(post.b) <- colnames(x$Z)
     list(coefficients = list(betas = betas, sigma = sigma, gammas = gammas, alpha = alpha, Dalpha = Dalpha, sigma.t = sigma.t, 
         D = as.matrix(D)), Score = Score, Hessian = Hessian, logLik = lgLik, EB = list(post.b = post.b, post.vb = post.vb, 
-        Zb = if (iter == 0) rowSums(Z * post.b[id, ], na.rm = TRUE) else Zb, 
+        Zb = rowSums(x = Z * post.b[id, ], na.rm = TRUE),
         Ztimeb = if (parameterization %in% c("value", "both")) rowSums(Ztime * post.b) else NULL, 
         Ztimeb.deriv = if (parameterization %in% c("slope", "both")) {
             if (length(indRandom)) rowSums(Ztime.deriv * post.b[, indRandom, drop = FALSE]) else rep(0, nrow(Ztime.deriv))

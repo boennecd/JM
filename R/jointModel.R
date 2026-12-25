@@ -189,6 +189,7 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
         knots = NULL, ObsTimes.knots = TRUE,
         lng.in.kn = if (method == "piecewise-PH-GH") 6 else 5, ord = 4, 
         equal.strata.knots = TRUE, typeGH = if (ind.noadapt) "simple" else "adaptive", 
+        genz.level = NULL,
         GHk = if (ncol(Z) < 3 && nrow(Z) < 2000) 15 else 9, 
         GKk = if (method == "piecewise-PH-GH" || length(Time) > nRisks*nT) 7 else 15, verbose = FALSE)
     if (method == "Cox-PH-GH") {
@@ -199,6 +200,22 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
     control <- c(control, list(...))
     namC <- names(con)
     con[(namc <- names(control))] <- control
+    if (!is.character(x = con$typeGH) || length(x = con$typeGH) != 1L ||
+        !con$typeGH %in% c("simple", "adaptive", "fully-adaptive"))
+        stop("Use 'simple', 'adaptive' or 'fully-adaptive' for 'typeGH'.")
+    level <- con$genz.level
+    if (!is.null(x = level)) {
+        if (!is.numeric(x = level) || length(x = level) != 1L ||
+            !is.finite(x = level) || !level %in% 2:16)
+            stop("'genz.level' must be an integer from 2 to 16.")
+        con$genz.level <- as.integer(x = level)
+    }
+    if (method == "ch-Laplace" && (!is.null(x = level) || con$typeGH == "fully-adaptive"))
+        stop("The Laplace method does not use a quadrature grid.")
+    if (is.null(x = level) && isTRUE(x = con$GHk == 1) &&
+        (con$typeGH == "fully-adaptive" ||
+         (method != "ch-Laplace" && con$typeGH == "simple" && con$iter.EM > 0)))
+        stop("Use at least two Gauss-Hermite points to estimate the variance.")
     if (con$typeGH != "simple" && !"GHk" %in% namc) {
         con$GHk <- if (ncol(Z) <= 3 && nrow(Z) < 2000) 5 else 3
     }
@@ -415,7 +432,7 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
     # initial values
     VC <- lapply(pdMatrix(lmeObject$modelStruct$reStruct), "*", 
         lmeObject$sigma^2)[[1]]
-    if (con$typeGH != "simple") {
+    if (con$typeGH == "adaptive") {
         Vs <- vector("list", nY)
         inv.VC <- solve(VC)
         for (i in 1:nY) {
@@ -436,7 +453,7 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
         extra = list(W2 = x$W2, control = con, ii = idT, strata = survObject$strata),
         LongFormat = CompRisk | length(Time) > nT)
     if (method == "Cox-PH-GH" && length(init.surv$lambda0) < length(unqT))
-        init.surv$lambda0 <- basehaz(survObject)$hazard
+        init.surv$lambda0 <- cox_increments(fit = survObject)
     initial.values <- c(list(betas = fixef(lmeObject), sigma = lmeObject$sigma, D = VC), init.surv)
     if (!is.null(init)) {
         nams1 <- names(init)
@@ -449,7 +466,7 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
     }
     # remove objects
     rmObjs <- c(names(x), "y.long", "mfX", "mfZ", "data.id2")
-    rm(list = rmObjs); gc()
+    rm(list = rmObjs)
     # joint model fit
     out <- switch(method,
         "Cox-PH-GH" = phGH.fit(x, y, id, initial.values, parameterization, derivForm, con),
@@ -458,6 +475,16 @@ jointModel <- function (lmeObject, survObject, timeVar, parameterization = c("va
         "piecewise-PH-GH" = piecewisePHGH.fit(x, y, id, initial.values, parameterization, derivForm, con),
         "spline-PH-GH" = splinePHGH.fit(x, y, id, initial.values, parameterization, derivForm, con),
         "ch-Laplace" = chLaplace.fit(x, y, id, initial.values, b, parameterization, derivForm, con))
+    if (!is.null(x = level)) {
+        # Signed weights can give a positive likelihood but invalid moments.
+        q <- ncol(x = x$Z)
+        diagonal <- seq.int(from = 1L, to = q^2, by = q + 1L)
+        variance <- as.matrix(x = out$EB$post.vb)[, diagonal, drop = FALSE]
+        tolerance <- sqrt(x = .Machine$double.eps) * (1 + out$EB$post.b^2)
+        if (any(variance < -tolerance, na.rm = TRUE))
+            warning("Genz-Keister quadrature gave a negative posterior variance. ",
+                    "Check the fit with fully adaptive Gauss-Hermite quadrature.")
+    }
     # check for problems with the Hessian at convergence
     H <- out$Hessian
     if (any(is.na(H) | !is.finite(H))) {
