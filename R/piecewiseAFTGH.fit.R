@@ -35,7 +35,9 @@ function (x, y, id, initial.values, control) {
     dimnames(b) <- NULL
     k <- nrow(x = b)
     wGH <- rule$w * control$det.inv.chol.VC
-    b2 <- gh_products(b = b)
+    j <- seq_len(length.out = ncz)
+    b2 <- b[, rep(x = j, times = ncz), drop = FALSE] *
+        b[, rep(x = j, each = ncz), drop = FALSE]
     Ztb <- Z %*% t(b)
     Ztime.b <- Ztime %*% t(b)
     Zsb <- Zs %*% t(b)

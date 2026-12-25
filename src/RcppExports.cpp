@@ -113,6 +113,21 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// adaptive_predictor
+Rcpp::NumericMatrix adaptive_predictor(Rcpp::NumericMatrix b, Rcpp::NumericMatrix Z, Rcpp::IntegerVector id, Rcpp::IntegerVector columns, int k);
+RcppExport SEXP _JM_adaptive_predictor(SEXP bSEXP, SEXP ZSEXP, SEXP idSEXP, SEXP columnsSEXP, SEXP kSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type b(bSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type id(idSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type columns(columnsSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    rcpp_result_gen = Rcpp::wrap(adaptive_predictor(b, Z, id, columns, k));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_JM_adaptive_nodes", (DL_FUNC) &_JM_adaptive_nodes, 9},
@@ -121,6 +136,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_JM_integrate_joint", (DL_FUNC) &_JM_integrate_joint, 10},
     {"_JM_survival_terms", (DL_FUNC) &_JM_survival_terms, 14},
     {"_JM_add_longitudinal", (DL_FUNC) &_JM_add_longitudinal, 5},
+    {"_JM_adaptive_predictor", (DL_FUNC) &_JM_adaptive_predictor, 5},
     {NULL, NULL, 0}
 };
 

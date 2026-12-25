@@ -24,3 +24,7 @@ survival_terms <- function(subject, risk, d, event_offset, risk_offset, value, s
 add_longitudinal <- function(survival, residual, random, id, sigma) {
     .Call(`_JM_add_longitudinal`, survival, residual, random, id, sigma)
 }
+
+adaptive_predictor <- function(b, Z, id, columns, k) {
+    .Call(`_JM_adaptive_predictor`, b, Z, id, columns, k)
+}

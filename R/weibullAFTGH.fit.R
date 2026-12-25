@@ -8,7 +8,7 @@ function (x, y, id, initial.values, scaleWB, parameterization, derivForm, contro
     Z <- dropAttr(mat = x$Z)
     Ztime <- dropAttr(mat = x$Ztime)
     Ztime.deriv <- dropAttr(mat = x$Ztime.deriv)
-    indRandom <- derivForm$indRandom
+    indRandom <- seq_len(length.out = ncol(x = Z))[derivForm$indRandom]
     WintF.vl <- x$WintF.vl
     WintF.sl <- x$WintF.sl
     W1 <- x$W

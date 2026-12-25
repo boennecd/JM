@@ -66,3 +66,15 @@ test_that(desc = "posterior masses and moments agree across quadLik batches", co
                      tolerance = 1e-12)
     }
 })
+
+test_that(desc = "accelerated time stays on the log scale for very small rates", code = {
+    absent <- list(matrix(data = 0), matrix(data = 0))
+    for (offset in c(-712, -749, -1000)) {
+        z <- survival_terms(subject = 1L, risk = c(1L, 1L), d = 1,
+            event_offset = offset, risk_offset = offset + log(x = c(0.25, 0.75)),
+            value = absent, slope = absent, alpha = numeric(), dalpha = numeric(),
+            aft = TRUE, shape = 1.3, n = 1L, k = 1L, mass = matrix(data = 1))
+        expect_equal(object = z$loss, expected = -log(x = 1.3) - 1.3 * offset)
+        expect_equal(object = z$hazard, expected = -0.3 * c(0.25, 0.75))
+    }
+})

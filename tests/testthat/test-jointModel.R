@@ -83,3 +83,21 @@ for (mode in c("simple", "fully-adaptive")) {
         expect_lt(object = abs(x = fit$logLik - target), expected = 0.01)
     })
 }
+
+test_that(desc = "an intercept-only random effect has zero derivative", code = {
+    long <- subset(x = pbc2, subset = as.integer(x = id) <= 80L)
+    event <- subset(x = pbc2.id, subset = as.integer(x = id) <= 80L)
+    mixed <- lme(fixed = log(x = serBilir) ~ drug * year + I(year^2),
+                 random = ~ 1 | id, data = long)
+    cox <- coxph(formula = Surv(time = years, event = status2) ~ 1, data = event, x = TRUE)
+    deriv <- list(fixed = ~ 1 + drug + I(2 * year), indFixed = c(3, 5, 4),
+                  random = ~ 1, indRandom = FALSE)
+    for (model in c("weibull-PH-GH", "spline-PH-GH", "piecewise-PH-GH", "weibull-AFT-GH")) {
+        fit <- jointModel(lmeObject = mixed, survObject = cox, timeVar = "year",
+                          method = model, parameterization = "slope", derivForm = deriv,
+                          control = list(typeGH = "fully-adaptive", GHk = 5L,
+                                         iter.EM = 1L, only.EM = TRUE))
+        expect_equal(object = fit$EB$Ztimeb.deriv, expected = numeric(length = nrow(x = event)))
+        expect_true(object = all(is.finite(x = fit$Score)))
+    }
+})

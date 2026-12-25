@@ -43,18 +43,31 @@ struct survival_term {
         NumericVector hazard(expected ? r : 0), event_value(expected ? m : 0),
             event_slope(expected ? m : 0), risk_value(expected ? r : 0),
             risk_slope(expected ? r : 0);
-        std::vector<double> total(m), terms(r), multiplier(m);
+        std::vector<double> total(m), terms(r), multiplier(m), peak(aft ? m : 0);
         double loss = 0., log_shape_score = 0.;
         for (int j = 0; j < k; ++j) {
             if (j % 256 == 0) Rcpp::checkUserInterrupt();
             std::fill(total.begin(), total.end(), 0.);
+            if (aft) std::fill(peak.begin(), peak.end(), R_NegInf);
             for (int h = 0; h < r; ++h) {
                 int i = risk[h] - 1;
                 double eta = risk_offset[h];
                 if (value.active) eta += value.coefficient[i] * value.risk(h,j);
                 if (slope.active) eta += slope.coefficient[i] * slope.risk(h,j);
-                terms[h] = std::exp(eta);
-                total[i] += terms[h];
+                if (aft) {
+                    terms[h] = eta;
+                    peak[i] = std::max(peak[i], eta);
+                } else {
+                    terms[h] = std::exp(eta);
+                    total[i] += terms[h];
+                }
+            }
+            if (aft) {
+                for (int h = 0; h < r; ++h) {
+                    int i = risk[h] - 1;
+                    terms[h] = std::exp(terms[h] - peak[i]);
+                    total[i] += terms[h];
+                }
             }
             for (int i = 0; i < m; ++i) {
                 int s = subject[i] - 1;
@@ -65,14 +78,15 @@ struct survival_term {
                 double loglik = d[i] ? d[i] * eta : 0.;
                 multiplier[i] = w;
                 if (aft) {
-                    // Accelerated time V = integral exp(eta). Differentiate
-                    // V^shape - d * (shape - 1) * log(V) with respect to V.
-                    double v = total[i], log_v = std::log(v);
+                    // Differentiate with respect to log accelerated time.
+                    // Normalize the shifted rates so tiny rates never require
+                    // division by the unscaled cumulative rate.
+                    double log_v = peak[i] + std::log(total[i]);
                     double cum = std::exp(shape * log_v);
                     if (d[i]) loglik += d[i] * (std::log(shape) + (shape - 1.) * log_v);
                     loglik -= cum;
                     if (expected && w != 0.) {
-                        multiplier[i] *= (shape * cum - d[i] * (shape - 1.)) / v;
+                        multiplier[i] *= (shape * cum - d[i] * (shape - 1.)) / total[i];
                         log_shape_score += w * ((cum - d[i]) * shape * log_v - d[i]);
                     }
                 } else loglik -= total[i];
@@ -140,5 +154,31 @@ Rcpp::NumericMatrix add_longitudinal(Rcpp::NumericMatrix survival,
             double z = (residual[i] - random(i,j)) / sigma;
             result(id[i]-1,j) += constant - 0.5 * z*z;
         }
+    return result;
+}
+
+// Adaptive grids stack one row per subject within each node. Contract
+// the subject's random effects directly with each observation's design
+// instead of materializing a repeated matrix for every random effect.
+// [[Rcpp::export]]
+Rcpp::NumericMatrix adaptive_predictor(Rcpp::NumericMatrix b, Rcpp::NumericMatrix Z,
+                                      Rcpp::IntegerVector id, Rcpp::IntegerVector columns,
+                                      int k) {
+    if (k < 1 || b.nrow() % k || id.size() != Z.nrow() || columns.size() != Z.ncol())
+        Rcpp::stop("Inconsistent adaptive predictor dimensions");
+    const int subjects = b.nrow() / k;
+    check_ids(id, subjects);
+    check_ids(columns, b.ncol());
+    Rcpp::NumericMatrix result(id.size(), k);
+    for (int j = 0; j < k; ++j) {
+        double *out = result.begin() + static_cast<size_t>(j) * Z.nrow();
+        for (int h = 0; h < Z.ncol(); ++h) {
+            const double *node = b.begin() + static_cast<size_t>(columns[h] - 1) * b.nrow()
+                                 + j * subjects;
+            const double *z = Z.begin() + static_cast<size_t>(h) * Z.nrow();
+            for (int i = 0; i < Z.nrow(); ++i)
+                out[i] += z[i] * node[id[i] - 1];
+        }
+    }
     return result;
 }
