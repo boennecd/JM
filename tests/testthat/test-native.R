@@ -1,16 +1,16 @@
 test_that(desc = "time integration gives the complete-data score for both Weibull models", code = {
-    # Two subjects, three nodes and unequal risk-set sizes. Include a
-    # negative posterior mass, as can occur with Genz-Keister quadrature.
+    # Split the first record across two runs of time points and include
+    # both zero and negative posterior masses.
     id <- c(1L, 2L)
-    risk <- c(1L, 1L, 2L)
+    risk <- c(1L, 1L, 2L, 1L)
     d <- c(1, 0)
-    mass <- rbind(c(-0.1, 0.6, 0.5), c(0.3, 0.5, 0.2))
+    mass <- rbind(c(-0.1, 0.6, 0.5), c(0.3, 0.7, 0))
     value <- list(matrix(data = seq_len(length.out = 6L) / 4, nrow = 2L),
-                  matrix(data = seq_len(length.out = 9L) / 10, nrow = 3L))
+                  matrix(data = seq_len(length.out = 12L) / 10, nrow = 4L))
     slope <- list(value[[1L]]^2, value[[2L]]^2)
     times <- c(1.2, 0.8)
-    st <- c(0.3, 0.9, 0.4)
-    weights <- c(0.6, 0.6, 0.8)
+    st <- c(0.2, 0.6, 0.4, 1)
+    weights <- c(0.4, 0.4, 0.8, 0.4)
     par <- c(0.1, 0.5, -0.3, 0.2)
     for (aft in c(FALSE, TRUE)) {
         # Direct evaluation, independent of the compiled risk-set reduction.

@@ -43,24 +43,50 @@ struct survival_term {
         NumericVector hazard(expected ? r : 0), event_value(expected ? m : 0),
             event_slope(expected ? m : 0), risk_value(expected ? r : 0),
             risk_slope(expected ? r : 0);
-        std::vector<double> total(m), terms(r), multiplier(m), peak(aft ? m : 0);
+        std::vector<double> total(m), terms(aft ? r : 0), peak(aft ? m : 0),
+            multiplier(aft && expected ? m : 0);
+        auto accumulate = [&](int h, int j, double z) {
+            hazard[h] += z;
+            if (value.active) risk_value[h] += z * value.risk(h,j);
+            if (slope.active) risk_slope[h] += z * slope.risk(h,j);
+        };
+        // Process consecutive time points for the same survival record
+        // together. Their posterior mass and marker coefficients agree.
+        std::vector<int> ends;
+        ends.reserve(m);
+        for (int h = 0; h < r; ++h)
+            if (h + 1 == r || risk[h] != risk[h + 1]) ends.push_back(h + 1);
         double loss = 0., log_shape_score = 0.;
         for (int j = 0; j < k; ++j) {
             if (j % 256 == 0) Rcpp::checkUserInterrupt();
             std::fill(total.begin(), total.end(), 0.);
             if (aft) std::fill(peak.begin(), peak.end(), R_NegInf);
-            for (int h = 0; h < r; ++h) {
-                int i = risk[h] - 1;
-                double eta = risk_offset[h];
-                if (value.active) eta += value.coefficient[i] * value.risk(h,j);
-                if (slope.active) eta += slope.coefficient[i] * slope.risk(h,j);
-                if (aft) {
-                    terms[h] = eta;
-                    peak[i] = std::max(peak[i], eta);
-                } else {
-                    terms[h] = std::exp(eta);
-                    total[i] += terms[h];
+            int start = 0;
+            for (int end : ends) {
+                const int i = risk[start] - 1;
+                const double w = expected && !aft ? mass(subject[i] - 1,j) : 1.;
+                int h = start;
+                start = end;
+                if (w == 0.) continue;
+                const double a = value.active ? value.coefficient[i] : 0.;
+                const double da = slope.active ? slope.coefficient[i] : 0.;
+                double sum = total[i];
+                for (; h < end; ++h) {
+                    double eta = risk_offset[h];
+                    if (value.active) eta += a * value.risk(h,j);
+                    if (slope.active) eta += da * slope.risk(h,j);
+                    if (aft) {
+                        terms[h] = eta;
+                        peak[i] = std::max(peak[i], eta);
+                    } else {
+                        // PH can accumulate the score immediately. AFT needs
+                        // the full time integral before weighting the rates.
+                        const double rate = std::exp(eta);
+                        sum += rate;
+                        if (expected) accumulate(h, j, w * rate);
+                    }
                 }
+                total[i] = sum;
             }
             if (aft) {
                 for (int h = 0; h < r; ++h) {
@@ -76,7 +102,6 @@ struct survival_term {
                 if (value.active) eta += value.coefficient[i] * value.event(i,j);
                 if (slope.active) eta += slope.coefficient[i] * slope.event(i,j);
                 double loglik = d[i] ? d[i] * eta : 0.;
-                multiplier[i] = w;
                 if (aft) {
                     // Differentiate with respect to log accelerated time.
                     // Normalize the shifted rates so tiny rates never require
@@ -85,6 +110,7 @@ struct survival_term {
                     double cum = std::exp(shape * log_v);
                     if (d[i]) loglik += d[i] * (std::log(shape) + (shape - 1.) * log_v);
                     loglik -= cum;
+                    if (expected) multiplier[i] = w;
                     if (expected && w != 0.) {
                         multiplier[i] *= (shape * cum - d[i] * (shape - 1.)) / total[i];
                         log_shape_score += w * ((cum - d[i]) * shape * log_v - d[i]);
@@ -97,14 +123,10 @@ struct survival_term {
                     if (slope.active) event_slope[i] += w * d[i] * slope.event(i,j);
                 } else ll(s,j) += loglik;
             }
-            if (expected) {
+            if (expected && aft) {
                 for (int h = 0; h < r; ++h) {
                     double w = multiplier[risk[h] - 1];
-                    if (w == 0.) continue;
-                    double z = w * terms[h];
-                    hazard[h] += z;
-                    if (value.active) risk_value[h] += z * value.risk(h,j);
-                    if (slope.active) risk_slope[h] += z * slope.risk(h,j);
+                    if (w != 0.) accumulate(h, j, w * terms[h]);
                 }
             }
         }

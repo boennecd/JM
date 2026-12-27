@@ -70,3 +70,24 @@ The [reproduction instructions](README.md) give the worker scripts and profiling
 - Times are medians. Speedups are medians of the within-pair ratios, so they can differ from ratios of the displayed times. The middle 50% gives the 25th and 75th percentiles of these ratios. These describe run-to-run variation on one machine. They are not confidence intervals.
 - Profiles ran separately from timed comparisons. Rprof sampled at 10 ms after warm-up. GNU gprofng sampled at 2 ms over 12 fixed fits or four sparse fits plus warm-up. Peak RSS came from Linux process resource accounting. CPU time is user plus system time.
 - The timing study uses the `pbc2` data and Weibull PH. The correctness comparisons also cover Cox PH, piecewise PH, spline PH and Weibull AFT. The timings do not predict performance on other model families, larger random-effects dimensions or other CPUs.
+
+## Follow-up on reusing survival calculations
+
+The comparisons above use the native implementation before this follow-up. Here the reference is the PR at `e495a42`. Consecutive time points for the same survival record share marker coefficients and a posterior mass. The revised code loads those once per run. In the proportional hazards M-step, it skips exactly zero mass, keeps negative mass and accumulates the score as it computes each rate. Accelerated time still needs the complete time integral before weighting rates. The code stores run boundaries and avoids caching rates across random effects nodes.
+
+I ran the [paired comparison](README.md) twice with the library arguments in the order `e495a42`, revised JM, `e495a42`. Each run used a separate output directory, one CPU and single-threaded BLAS. The table pools the paired ratios across runs. Background builds on the same host overlapped part of the first run, so I repeated the comparison after the builds. The short timings varied considerably.
+
+| Subjects | Random effects | Rule | Pairs | Median speedup | Middle 50% | Faster pairs |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 80 | Intercept | Pseudo-adaptive GH5 | 12 | 1.07× | 1.02–1.18 | 9 |
+| 80 | Intercept | Fixed GH15 | 12 | 1.18× | 1.14–1.25 | 12 |
+| 80 | Intercept + slope | Pseudo-adaptive GH5 | 12 | 1.04× | 0.87–1.09 | 8 |
+| 80 | Intercept + slope | Fixed GH9 | 12 | 1.18× | 1.15–1.30 | 11 |
+| 312 | Intercept + slope | Pseudo-adaptive GH5 | 8 | 1.19× | 1.15–1.32 | 8 |
+| 312 | Intercept + slope | Fixed GH9 | 8 | 1.29× | 1.25–1.34 | 8 |
+
+The 312-subject fits improved in both runs. The separate median ratios were 1.33× and 1.14× for pseudo-adaptive GH5 and 1.35× and 1.26× for fixed GH9. All 64 fit pairs matched exactly on the reported log likelihoods, estimates, scores, standard errors, iteration counts and convergence codes. All 80 callback pairs returned identical values.
+
+The short callback measurements were mixed. Fully adaptive GH9 likelihood calls had a median ratio of 0.90× in the five-call timings. Repeating the GH9 case alone with 50 calls per callback in each of eight additional balanced pairs gave 1.04× for the likelihood and 1.08× for the score, with identical values. The evidence for a speedup is strongest for complete fits.
+
+Separate gprofng runs of the 80-subject workload showed inclusive CPU time in `_JM_survival_terms` falling from 1.736 to 1.214 seconds across the fixed GH9 profile and from 3.186 to 2.690 seconds across the fully adaptive GK16 profile. Each profile includes startup and a warm-up. These are sample estimates from one run per version and workload.
