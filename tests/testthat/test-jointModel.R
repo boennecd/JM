@@ -10,7 +10,9 @@ for (mode in c("adaptive", "fully-adaptive")) {
                      data = event, x = TRUE)
         control <- if (mode == "adaptive") list(GHk = 25L) else list(genz.level = 16L)
         control$typeGH <- mode
-        control$iter.EM <- 1L
+        # The first two steps update only the baseline. Exercise both
+        # Newton updates before checking the likelihood by direct integration.
+        control$iter.EM <- 3L
         fit <- jointModel(lmeObject = mixed, survObject = cox, timeVar = "year",
                           method = "Cox-PH-aGH",
                           control = control)

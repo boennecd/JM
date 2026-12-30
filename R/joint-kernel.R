@@ -13,7 +13,6 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     value <- parameterization != "slope"
     slope <- parameterization != "value"
     aft <- model == "aft"
-    cox <- model == "cox"
     W <- x[["W"]]
     if (model %in% c("weibull", "aft"))
         W <- if (is.null(x = W)) matrix(data = 1, nrow = m) else cbind(1, W)
@@ -22,7 +21,7 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     V <- x$WintF.vl
     S <- x$WintF.sl
     Xt <- x$Xtime
-    Xs <- if (cox) x$Xtime2 else x$Xs
+    Xs <- x$Xs
     if (slope) {
         expand <- function(z) {
             ans <- matrix(data = 0, nrow = nrow(x = z), ncol = ncol(x = X))
@@ -38,8 +37,7 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     # of coefficients shared by the event and time-integration rows.
     difference <- function(A, B, at.event, at.risk)
         c(crossprod(x = B, y = at.risk) - crossprod(x = A, y = at.event))
-    if (!is.null(x = W))
-        Wr <- W[risk, , drop = FALSE]
+    Wr <- if (!is.null(x = W)) W[risk, , drop = FALSE]
     if (value) Vr <- V[risk, , drop = FALSE]
     if (slope) Sr <- S[risk, , drop = FALSE]
 
@@ -59,7 +57,6 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                  slope = if (slope) list(c(Dt %*% beta) + grid$Ztime.b.deriv,
                                          c(Ds %*% beta) + grid$Zsb.deriv) else absent)
         }
-        marker <- markers(beta = betas)
         survival <- function(g, a, da, b, predictor, mass) {
             eta <- if (is.null(x = W)) numeric(length = m) else c(W %*% g)
             survival_terms(subject = event, risk = risk, d = d,
@@ -70,21 +67,29 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                 dalpha = if (slope) c(S %*% da) else numeric(),
                 aft = aft, shape = if (aft) b else 1, n = n, k = k, mass = mass)
         }
-        term <- survival(g = gammas, a = alpha, da = Dalpha, b = baseline,
-                         predictor = marker, mass = empty)
+        marker <- markers(beta = betas)
+        conditional <- survival(g = gammas, a = alpha, da = Dalpha, b = baseline,
+                                predictor = marker, mass = empty)$conditional
         residual <- y - c(X %*% betas)
-        joint <- add_longitudinal(survival = term$conditional, residual = residual,
+        joint <- add_longitudinal(survival = conditional, residual = residual,
                                   random = grid$Ztb, id = id, sigma = sigma)
         posterior <- gh_integral(grid = grid, conditional = joint, D = D, moments = moments)
         if (!moments)
             return(-sum(posterior))
+
+        # Only the survival optimizer can need the individual masses after
+        # this evaluation. Do not retain the conditional likelihood matrices
+        # in the environment of the M-step callbacks.
+        conditional <- joint <- NULL
+        mass <- posterior$mass
+        posterior$mass <- NULL
 
         # Integrate the complete-data score against the same posterior.
         # The optimizer often asks for the gradient immediately after the
         # objective. Both come from one pass over the risk sets.
         expected <- function(g, a, da, b) {
             z <- survival(g = g, a = a, da = da, b = b, predictor = marker,
-                          mass = posterior$mass)
+                          mass = mass)
             score <- c(if (!is.null(x = W))
                            difference(A = W, B = Wr, at.event = d, at.risk = z$hazard),
                        if (value) difference(A = V, B = Vr, at.event = z$event.value,
@@ -95,7 +100,6 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
             list(loss = z$loss, score = score, hazard = z$hazard)
         }
         current <- expected(g = gammas, a = alpha, da = Dalpha, b = baseline)
-        mass <- posterior$mass
         zb <- rowSums(x = x$Z * posterior$mean[id, , drop = FALSE])
         rss <- sum((residual - zb)^2) + sum(gram * posterior$variance)
         # Derivatives of the marker predictor with respect to fixed effects.
@@ -118,14 +122,14 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                 c(crossprod(x = X, y = y - c(X %*% beta) - zb)) / sigma^2
         }
         beta_hessian <- function() {
-            if (aft || cox)
+            if (aft)
                 return(fd.vec(x = betas, f = beta_score))
             H <- XtX / sigma^2 + crossprod(x = Ar, y = Ar * current$hazard)
             unname(obj = (H + t(x = H)) / 2)
         }
-        c(posterior, list(rss = rss, beta = beta_score(beta = betas),
-                          hessian = beta_hessian, survival = current,
-                          expected = expected))
+        result <- c(posterior, list(rss = rss, beta = beta_score(beta = betas),
+                                    survival = current))
+        c(result, list(hessian = beta_hessian, expected = expected))
     }
 }
 

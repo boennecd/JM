@@ -65,3 +65,49 @@ Rscript --vanilla benchmark/accuracy.R /path/checked /tmp/jm-results/accuracy.rd
 Rscript --vanilla benchmark/stopping.R /path/base /tmp/jm-results/base-stop.rds
 Rscript --vanilla benchmark/stopping.R /path/checked /tmp/jm-results/current-stop.rds /tmp/jm-results/base-stop.rds
 ```
+
+## Cox E-step
+
+Compare the current branch with the quadLik implementation at `5a4fe7a`.
+Install each revision in a separate library with the same compiler flags
+and the same quadLik headers. Set `before` and `after` to the library paths.
+Run the following commands from the new checkout.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+for n in 80 312; do
+    Rscript --vanilla benchmark/cox-estep.R "$before" "$n" 2 "before-$n-1.rds"
+    Rscript --vanilla benchmark/cox-estep.R "$after"  "$n" 2 "after-$n-1.rds"
+    Rscript --vanilla benchmark/cox-estep.R "$after"  "$n" 2 "after-$n-2.rds"
+    Rscript --vanilla benchmark/cox-estep.R "$before" "$n" 2 "before-$n-2.rds"
+done
+```
+
+Each process fits a random intercept and slope on `pbc2`. It uses
+pseudo-adaptive Gauss–Hermite quadrature with seven points per dimension.
+The timer covers `jointModel()` with a limit of 12 EM steps, including the
+final score and numerical Hessian. These runs measure a fixed workload.
+They do not establish convergence.
+
+The script warms up once before the timed fits. It reports peak process
+memory on Linux and measures cumulative R allocations in a separate fit
+if R supports memory profiling. The RDS file includes the last timed fit's
+estimates, score, Hessian, empirical Bayes estimates and convergence status.
+
+To isolate the effect of fusing the Cox integrand, set `before` to an
+installation of `27d1b93`, the earlier version of this PR. Use that build
+for both the fit comparison above and the E-step comparison below.
+
+```sh
+for n in 80 312; do
+    Rscript --vanilla benchmark/cox-kernel.R "$before" "$n" adaptive "before-step-$n.rds"
+    Rscript --vanilla benchmark/cox-kernel.R "$after" "$n" adaptive "after-step-$n.rds"
+done
+```
+
+This script captures the E-step at the initial parameters and requests
+both Newton blocks. Each of the four measurements averages 60 calls for
+80 subjects or 12 calls for 312 subjects. Compare the median elapsed
+seconds and check the returned summaries in the RDS files. Use
+`fully-adaptive` in place of `adaptive` to include the posterior mode search.

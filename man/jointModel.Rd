@@ -182,9 +182,19 @@ With \code{typeGH = "fully-adaptive"}, the grid uses the conditional mode
 and the inverse negative Hessian of the log posterior for each subject.
 Both outcomes and the Gaussian prior contribute to the posterior.
 The fit updates these grids at each E-step and each joint likelihood
-or score evaluation. The M-step uses the grid from the preceding E-step.
+or score evaluation. The M-step holds the posterior distribution fixed.
 The score integrates the complete-data score at these nodes. At low orders,
 it can differ from the derivative of the approximate log likelihood.
+
+For the Cox methods, the E-step integrates one subject at a time. It
+uses the same hazard increments for the likelihood, posterior moments,
+score and Hessian. The M-step uses these sums to update the baseline
+hazard and take a Newton step. The final Hessian of the log likelihood
+still uses numerical derivatives.
+
+The other quadrature methods try different association parameters during
+each M-step. They keep the marker values and posterior weights at the nodes
+to evaluate the survival term for each trial.
 
 For example, use the following settings in \code{control} to compare
 four rules with the same model.

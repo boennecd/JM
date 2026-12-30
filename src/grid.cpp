@@ -77,7 +77,10 @@ struct joint_density final : quadLik::integrand {
     }
 
     size_t n_vars() const override { return q; }
-    size_t n_out() const override { return n * (moments ? 1 + q + q*q : 1); }
+    // b b' is symmetric. Ask quadLik for each product only once.
+    size_t n_out() const override {
+        return n * (moments ? 1 + q + q * (q + 1) / 2 : 1);
+    }
 
     void eval(const double *, size_t count, double *out,
               quadLik::simple_mem_stack<double> &) const override {
@@ -90,12 +93,13 @@ struct joint_density final : quadLik::integrand {
                 *p = value;
                 if (!moments) continue;
                 size_t row = (start + j) * stride + (stride == 1 ? 0 : i);
-                for (size_t a = 0; a < q; ++a)
-                    p[(1 + a) * n * count] = value * b(row,a);
-                for (size_t a = 0; a < q; ++a)
-                    for (size_t l = 0; l < q; ++l)
-                        p[(1 + q + a*q + l) * n * count] =
-                            value * b(row,a) * b(row,l);
+                size_t col = 1 + q;
+                for (size_t a = 0; a < q; ++a) {
+                    const double first = value * b(row,a);
+                    p[(1 + a) * n * count] = first;
+                    for (size_t l = 0; l <= a; ++l)
+                        p[col++ * n * count] = first * b(row,l);
+                }
             }
         }
         start += count;
@@ -132,18 +136,23 @@ SEXP integrate_joint(const arma::mat &b, const arma::mat &conditional,
         ll[i] = f.peak[i] + std::log(total) + jacobian[fixed ? 0 : i];
     }
     if (!moments) return ll;
-    // Keep signed posterior masses for the next M-step. Its parameters
-    // change during optimization, but its posterior measure stays fixed.
+    // The survival optimizer reuses these signed masses at new coefficients.
     for (size_t j = 0; j < weights.n_elem; ++j)
         f.scaled.col(j) *= weights[j];
     f.scaled.each_col() /= result.col(0);
-    arma::mat mean = result.cols(1,q), second = result.cols(q + 1, q + q*q);
+    arma::mat mean = result.cols(1,q), second(n, q*q), variance(n, q*q);
     mean.each_col() /= result.col(0);
-    second.each_col() /= result.col(0);
-    arma::mat variance = second;
-    for (size_t j = 0; j < q; ++j)
-        for (size_t l = 0; l < q; ++l)
-            variance.col(j*q+l) -= mean.col(j) % mean.col(l);
+    size_t col = 1 + q;
+    for (size_t j = 0; j < q; ++j) {
+        for (size_t l = 0; l <= j; ++l) {
+            second.col(j*q+l) = result.col(col++) / result.col(0);
+            variance.col(j*q+l) = second.col(j*q+l) - mean.col(j) % mean.col(l);
+            if (l != j) {
+                second.col(l*q+j) = second.col(j*q+l);
+                variance.col(l*q+j) = variance.col(j*q+l);
+            }
+        }
+    }
     return Rcpp::List::create(Rcpp::_["logLik"] = ll, Rcpp::_["mass"] = f.scaled,
         Rcpp::_["mean"] = mean, Rcpp::_["second"] = second, Rcpp::_["variance"] = variance);
 }

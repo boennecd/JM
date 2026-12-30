@@ -30,6 +30,45 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cox_design
+SEXP cox_design(Rcpp::List x, const arma::vec& y, const arma::vec& d, const arma::mat& gram, Rcpp::IntegerVector id, Rcpp::IntegerVector risk, Rcpp::List transform, int order, int level);
+RcppExport SEXP _JM_cox_design(SEXP xSEXP, SEXP ySEXP, SEXP dSEXP, SEXP gramSEXP, SEXP idSEXP, SEXP riskSEXP, SEXP transformSEXP, SEXP orderSEXP, SEXP levelSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::List >::type x(xSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type d(dSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type gram(gramSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type id(idSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type risk(riskSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type transform(transformSEXP);
+    Rcpp::traits::input_parameter< int >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< int >::type level(levelSEXP);
+    rcpp_result_gen = Rcpp::wrap(cox_design(x, y, d, gram, id, risk, transform, order, level));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cox_integrate
+SEXP cox_integrate(SEXP data, const arma::vec& beta, double sigma, const arma::mat& D, const arma::vec& gamma, double alpha, const arma::vec& jump, const arma::vec& event, bool moments, bool update);
+RcppExport SEXP _JM_cox_integrate(SEXP dataSEXP, SEXP betaSEXP, SEXP sigmaSEXP, SEXP DSEXP, SEXP gammaSEXP, SEXP alphaSEXP, SEXP jumpSEXP, SEXP eventSEXP, SEXP momentsSEXP, SEXP updateSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type data(dataSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type D(DSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type gamma(gammaSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type jump(jumpSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type event(eventSEXP);
+    Rcpp::traits::input_parameter< bool >::type moments(momentsSEXP);
+    Rcpp::traits::input_parameter< bool >::type update(updateSEXP);
+    rcpp_result_gen = Rcpp::wrap(cox_integrate(data, beta, sigma, D, gamma, alpha, jump, event, moments, update));
+    return rcpp_result_gen;
+END_RCPP
+}
 // genz_rule
 Rcpp::List genz_rule(int dimension, int level);
 RcppExport SEXP _JM_genz_rule(SEXP dimensionSEXP, SEXP levelSEXP) {
@@ -131,6 +170,8 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_JM_adaptive_nodes", (DL_FUNC) &_JM_adaptive_nodes, 9},
+    {"_JM_cox_design", (DL_FUNC) &_JM_cox_design, 9},
+    {"_JM_cox_integrate", (DL_FUNC) &_JM_cox_integrate, 10},
     {"_JM_genz_rule", (DL_FUNC) &_JM_genz_rule, 2},
     {"_JM_tensor_rule", (DL_FUNC) &_JM_tensor_rule, 2},
     {"_JM_integrate_joint", (DL_FUNC) &_JM_integrate_joint, 10},

@@ -24,7 +24,10 @@ Unreleased
 
   * The Cox methods start with baseline hazard increments at event times.
     The pseudo-adaptive Cox method now uses each subject's grid at every
-    event time in the risk set. These changes can affect Cox estimates.
+    event time in the risk set. The E-step integrates one subject at a
+    time and reuses the hazard increments for the likelihood, score
+    and Hessian. The Newton updates use analytic derivatives and need
+    less memory. These changes can affect Cox estimates.
 
 ==============================
 

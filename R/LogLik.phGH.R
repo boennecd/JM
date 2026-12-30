@@ -7,5 +7,5 @@ function (thetas, lambda0) {
     D <- thetas[seq(ncx + ncww + 3, length(thetas))]
     D <- if (diag.D) exp(D) else chol.transf(D)
     evaluate(betas = betas, sigma = sigma, D = D, gammas = gammas,
-             alpha = alpha, Dalpha = NULL, baseline = lambda0, moments = FALSE)
+             alpha = alpha, baseline = lambda0, moments = FALSE)
 }
