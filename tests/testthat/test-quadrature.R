@@ -61,9 +61,25 @@ test_that(desc = "slope predictors select the same adaptive columns as a matrix"
     }
 })
 
+test_that(desc = "tensor weights match the coordinates of each row across batches", code = {
+    # 6^3 points require more than one quadLik batch. Reconstruct the
+    # product from each row without assuming an order for the coordinates.
+    rule <- tensor_rule(dimension = 3L, order = 6L)
+    axis <- quadLik::hermite_rule(order = 6L)
+    expect_identical(object = dim(x = rule$points), expected = c(216L, 3L))
+    expect_null(object = dim(x = rule$w))
+    expected <- rep(x = 1, times = 216L)
+    for (j in 1:3) {
+        index <- match(x = rule$points[, j], table = axis$x)
+        expected <- expected * axis$w[index]
+    }
+    expect_equal(object = rule$w, expected = expected, tolerance = 1e-14)
+})
+
 test_that(desc = "sparse grid weights integrate mixed moments across batches", code = {
     rule <- genz_rule(dimension = 2L, level = 16L)
     expect_equal(object = nrow(x = rule$points), expected = 285L)
+    expect_null(object = dim(x = rule$w))
     expect_true(object = any(rule$w < 0))
     x <- rule$points[, 1]
     y <- rule$points[, 2]
