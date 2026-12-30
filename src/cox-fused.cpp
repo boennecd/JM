@@ -27,17 +27,19 @@ struct design {
     mat X, Z, Xt, Zt, Xr, Zr, W, gram, XtX;
     vec y, d;
     const size_t n, q, p;
+    const int order, level;
     rows obs, risk;
     mat center, spread;
     vec jac;
 
     design(Rcpp::List x, const vec &y_, const vec &d_, const mat &gram_,
-           Rcpp::IntegerVector id, Rcpp::IntegerVector at_risk, Rcpp::List transform)
+           Rcpp::IntegerVector id, Rcpp::IntegerVector at_risk, Rcpp::List transform,
+           int order, int level)
         : X(Rcpp::as<mat>(x["X"])), Z(Rcpp::as<mat>(x["Z"])),
           Xt(Rcpp::as<mat>(x["Xtime"])), Zt(Rcpp::as<mat>(x["Ztime"])),
           Xr(Rcpp::as<mat>(x["Xtime2"])), Zr(Rcpp::as<mat>(x["Ztime2"])),
           gram(gram_), XtX(X.t() * X), y(y_), d(d_), n(d.n_elem), q(Z.n_cols), p(X.n_cols),
-          obs(group_rows(id, n)), risk(group_rows(at_risk, n)) {
+          order(order), level(level), obs(group_rows(id, n)), risk(group_rows(at_risk, n)) {
         if (x.containsElementNamed("W") && !Rf_isNull(x["W"]))
             W = Rcpp::as<mat>(x["W"]);
         else
@@ -48,6 +50,21 @@ struct design {
             Xt.n_cols != p || Xr.n_cols != p || Zt.n_cols != q || Zr.n_cols != q ||
             W.n_rows != n || gram.n_rows != n || gram.n_cols != q * q)
             Rcpp::stop("Invalid Cox design");
+        // Count on a lightweight descriptor before acquiring a grid.
+        // The sparse grid cache allocates all its points on a miss.
+        using namespace quadLik::gaussian;
+        const size_t count = level ?
+            quadLik::n_points(genz_keister_cached{size_t(level)}, q) :
+            quadLik::n_points(hermite{order}, q);
+        if (count > INT_MAX) Rcpp::stop("Too many quadrature points");
+        if (!level) {
+            const auto rule = hermite_rule(order);
+            const double smallest = *std::min_element(rule.weights, rule.weights + rule.n_nodes);
+            double weight = 1.;
+            for (size_t j = 0; j < q; ++j) weight *= smallest;
+            if (weight == 0.)
+                Rcpp::stop("Some Gauss-Hermite weights rounded to zero. Reduce 'GHk'.");
+        }
         if (transform.size()) {
             center = Rcpp::as<mat>(transform["center"]);
             spread = Rcpp::as<mat>(transform["spread"]);
@@ -282,8 +299,6 @@ struct summaries {
 
 template<class Rule>
 SEXP integrate_subjects(const Rule &rule, cox_density &f) {
-    if (quadLik::n_points(rule, f.x.q) > INT_MAX)
-        Rcpp::stop("Too many quadrature points");
     quadLik::simple_mem_stack<double> work;
     std::vector<double> sums;
     Rcpp::NumericVector ll(f.x.n);
@@ -317,28 +332,22 @@ SEXP integrate_subjects(const Rule &rule, cox_density &f) {
 // [[Rcpp::export]]
 SEXP cox_design(Rcpp::List x, const arma::vec &y, const arma::vec &d,
                 const arma::mat &gram, Rcpp::IntegerVector id,
-                Rcpp::IntegerVector risk, Rcpp::List transform) {
-    return Rcpp::XPtr<design>(new design(x, y, d, gram, id, risk, transform), true);
+                Rcpp::IntegerVector risk, Rcpp::List transform, int order, int level) {
+    return Rcpp::XPtr<design>(new design(x, y, d, gram, id, risk, transform, order, level), true);
 }
 
 // [[Rcpp::export]]
 SEXP cox_integrate(SEXP data, const arma::vec &beta, double sigma, const arma::mat &D,
                    const arma::vec &gamma, double alpha, const arma::vec &jump,
-                   const arma::vec &event, int order, int level, bool moments, bool update) {
+                   const arma::vec &event, bool moments, bool update) {
     Rcpp::XPtr<design> ptr(data);
     const design &x = *ptr;
     if (beta.n_elem != x.p || gamma.n_elem != x.W.n_cols || D.n_rows != x.q ||
         D.n_cols != x.q || event.n_elem != x.n || jump.n_elem != x.Xr.n_rows ||
-        !(sigma > 0) || order < 0 || level < 0 || (update && !moments))
+        !(sigma > 0) || (update && !moments))
         Rcpp::stop("Invalid Cox quadrature inputs");
     cox_density f(x, beta, sigma, D, gamma, alpha, jump, event, moments, update);
-    if (level)
-        return integrate_subjects(*quadLik::gaussian::cached_genz_keister(x.q, level), f);
-
-    const auto rule = quadLik::gaussian::hermite_rule(order);
-    const double smallest = *std::min_element(rule.weights, rule.weights + rule.n_nodes);
-    double weight = 1.;
-    for (size_t j = 0; j < x.q; ++j) weight *= smallest;
-    if (weight == 0.) Rcpp::stop("Some Gauss-Hermite weights rounded to zero. Reduce 'GHk'.");
-    return integrate_subjects(rule, f);
+    if (x.level)
+        return integrate_subjects(*quadLik::gaussian::cached_genz_keister(x.q, x.level), f);
+    return integrate_subjects(quadLik::gaussian::hermite_rule(x.order), f);
 }

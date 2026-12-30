@@ -79,6 +79,19 @@ test_that(desc = "accelerated time stays on the log scale for very small rates",
     }
 })
 
+test_that(desc = "Cox setup checks the size of a sparse grid before integration", code = {
+    # Level 16 in 14 dimensions exceeds R's integer range. Construct the
+    # evaluator only. This must not allocate a grid or evaluate a density.
+    X <- cbind(1)
+    Z <- matrix(data = 1, nrow = 1L, ncol = 14L)
+    x <- list(X = X, Z = Z, Xtime = X, Ztime = Z, Xtime2 = X, Ztime2 = Z)
+    expect_error(object = cox_kernel(
+        control = list(typeGH = "fully-adaptive", genz.level = 16L),
+        x = x, y = 0, id = 1L, d = 0, gram = matrix(data = 1, nrow = 1L, ncol = 14L^2),
+        risk = 1L, log.weight = NULL, log.event = NULL),
+        regexp = "Too many quadrature points|exceeds supported dimensions")
+})
+
 test_that(desc = "Cox integration uses one likelihood scale across a subject's batches", code = {
     # The rows are interleaved. Subject 2 has no risk rows. For GH13 the
     # density of subject 1 peaks thousands of log units above its first batch.

@@ -25,7 +25,8 @@ cox_kernel <- function(control, x, y, id, d, gram, risk, log.weight, log.event) 
         list()
     }
     data <- cox_design(x = x, y = y, d = d, gram = gram, id = as.integer(x = id),
-                       risk = as.integer(x = risk), transform = transform)
+                       risk = as.integer(x = risk), transform = transform,
+                       order = order, level = level)
     function(betas, sigma, D, gammas, alpha, baseline, moments = TRUE, cox.update = FALSE) {
         if (!is.matrix(x = D))
             D <- diag(x = D, nrow = q)
@@ -33,7 +34,7 @@ cox_kernel <- function(control, x, y, id, d, gram, risk, log.weight, log.event) 
             gammas <- numeric()
         ans <- cox_integrate(data = data, beta = betas, sigma = sigma, D = D,
             gamma = gammas, alpha = alpha, jump = log.weight(b = baseline),
-            event = log.event(b = baseline), order = order, level = level,
+            event = log.event(b = baseline),
             moments = moments, update = cox.update)
         if (!moments)
             return(-sum(ans))
