@@ -6,11 +6,6 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     n <- nrow(x = gram)
     value <- parameterization != "slope"
     slope <- parameterization != "value"
-    cox <- model == "cox"
-    if (cox) {
-        x$Zs <- x$Ztime2
-        x$Xs <- x$Xtime2
-    }
     subject <- event[risk]
     random <- seq_len(length.out = q)[derivForm$indRandom]
     if (slope) {
@@ -29,8 +24,7 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
         grid$Ztb <- gh_predictor(grid = grid, Z = x$Z, id = id)
         if (value) {
             grid$Ztime.b <- gh_predictor(grid = grid, Z = x$Ztime, id = event)
-            if (!cox)
-                grid$Zsb <- gh_predictor(grid = grid, Z = x$Zs, id = subject)
+            grid$Zsb <- gh_predictor(grid = grid, Z = x$Zs, id = subject)
         }
         if (slope) {
             grid$Ztime.b.deriv <- gh_predictor(grid = grid, Z = zt, id = event)
@@ -50,8 +44,8 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
         linear <- rowsum(x = x$Z * (y - c(x$X %*% betas)), group = id) / sigma^2
         event.design <- design <- marker <- 0
         if (value) {
-            at.event <- if (cox) alpha else c(x$WintF.vl %*% alpha)
-            at.risk <- if (cox) alpha else c(x$Ws.intF.vl %*% alpha)
+            at.event <- c(x$WintF.vl %*% alpha)
+            at.risk <- c(x$Ws.intF.vl %*% alpha)
             event.design <- at.event * x$Ztime
             design <- at.risk * x$Zs
             marker <- at.risk * c(x$Xs %*% betas)

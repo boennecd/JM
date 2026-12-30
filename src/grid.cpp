@@ -136,8 +136,7 @@ SEXP integrate_joint(const arma::mat &b, const arma::mat &conditional,
         ll[i] = f.peak[i] + std::log(total) + jacobian[fixed ? 0 : i];
     }
     if (!moments) return ll;
-    // The Cox E-step reduces the signed masses to risk summaries.
-    // Other survival updates reuse them for new association parameters.
+    // The survival optimizer reuses these signed masses at new coefficients.
     for (size_t j = 0; j < weights.n_elem; ++j)
         f.scaled.col(j) *= weights[j];
     f.scaled.each_col() /= result.col(0);

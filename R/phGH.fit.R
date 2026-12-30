@@ -28,16 +28,13 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
     ind.L2 <- colSums(d * outer(Time, unqT, "=="))
     ind.T0 <- match(Time, unqT)
     # Random-effects quadrature
-    rule <- gh_grid(control = control, dimension = ncz)
     log.weight <- function(b) log(x = b[ind.L1])
-    evaluate <- joint_kernel(rule = rule, x = x, y = y, id = id, d = d, gram = ZtZ,
-        event = seq_len(length.out = n), risk = indT, derivForm = derivForm,
-        parameterization = parameterization, model = "cox",
-        log.weight = log.weight, log.event = function(b) {
+    evaluate <- cox_kernel(control = control, x = x, y = y, id = id, d = d, gram = ZtZ,
+        risk = indT, log.weight = log.weight, log.event = function(b) {
             result <- log(x = b[ind.T0])
             result[is.na(x = ind.T0)] <- 0
             result
-        }, baseline.score = function(b, z) NULL)
+        })
     # initial values
     betas <- as.vector(initial.values$betas)
     sigma <- initial.values$sigma
@@ -67,7 +64,7 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         for (attempt in 1:2) {
             # E-step
             posterior <- evaluate(betas = betas, sigma = sigma, D = D, gammas = gammas,
-                                  alpha = alpha, Dalpha = NULL, baseline = lambda0,
+                                  alpha = alpha, baseline = lambda0,
                                   cox.update = it > 2L)
             lgLik[it] <- sum(posterior$logLik)
             if (it <= 5 || lgLik[it] > lgLik[it - 1] || attempt == 2L)

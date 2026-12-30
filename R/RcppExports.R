@@ -5,6 +5,14 @@ adaptive_nodes <- function(points, linear, gram, prior, design, offset, id, a, s
     .Call(`_JM_adaptive_nodes`, points, linear, gram, prior, design, offset, id, a, shape)
 }
 
+cox_design <- function(x, y, d, gram, id, risk, transform) {
+    .Call(`_JM_cox_design`, x, y, d, gram, id, risk, transform)
+}
+
+cox_integrate <- function(data, beta, sigma, D, gamma, alpha, jump, event, order, level, moments, update) {
+    .Call(`_JM_cox_integrate`, data, beta, sigma, D, gamma, alpha, jump, event, order, level, moments, update)
+}
+
 genz_rule <- function(dimension, level) {
     .Call(`_JM_genz_rule`, dimension, level)
 }
@@ -27,8 +35,4 @@ add_longitudinal <- function(survival, residual, random, id, sigma) {
 
 adaptive_predictor <- function(b, Z, id, columns, k) {
     .Call(`_JM_adaptive_predictor`, b, Z, id, columns, k)
-}
-
-cox_risk <- function(b, Z, risk, fixed, offset, alpha, n, k, mass) {
-    .Call(`_JM_cox_risk`, b, Z, risk, fixed, offset, alpha, n, k, mass)
 }

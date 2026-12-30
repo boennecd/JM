@@ -13,7 +13,6 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     value <- parameterization != "slope"
     slope <- parameterization != "value"
     aft <- model == "aft"
-    cox <- model == "cox"
     W <- x[["W"]]
     if (model %in% c("weibull", "aft"))
         W <- if (is.null(x = W)) matrix(data = 1, nrow = m) else cbind(1, W)
@@ -22,7 +21,7 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     V <- x$WintF.vl
     S <- x$WintF.sl
     Xt <- x$Xtime
-    Xs <- if (cox) x$Xtime2 else x$Xs
+    Xs <- x$Xs
     if (slope) {
         expand <- function(z) {
             ans <- matrix(data = 0, nrow = nrow(x = z), ncol = ncol(x = X))
@@ -42,8 +41,7 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     if (value) Vr <- V[risk, , drop = FALSE]
     if (slope) Sr <- S[risk, , drop = FALSE]
 
-    function(betas, sigma, D, gammas, alpha, Dalpha, baseline, moments = TRUE,
-             cox.update = FALSE) {
+    function(betas, sigma, D, gammas, alpha, Dalpha, baseline, moments = TRUE) {
         grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
                          alpha = alpha, Dalpha = Dalpha, baseline = baseline)
         if (is.null(x = grid)) {
@@ -69,21 +67,9 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                 dalpha = if (slope) c(S %*% da) else numeric(),
                 aft = aft, shape = if (aft) b else 1, n = n, k = k, mass = mass)
         }
-        if (cox) {
-            eta <- if (is.null(x = W)) numeric(length = m) else c(W %*% gammas)
-            offset <- eta[risk] + log.weight(b = baseline)
-            fixed <- c(Xs %*% betas)
-            rates <- function(mass)
-                cox_risk(b = grid$b, Z = x$Ztime2, risk = risk, fixed = fixed,
-                         offset = offset, alpha = alpha, n = n, k = k, mass = mass)
-            event.marker <- c(Xt %*% betas) + grid$Ztime.b
-            conditional <- d * (eta + log.event(b = baseline) + alpha * event.marker) -
-                rates(mass = empty)
-        } else {
-            marker <- markers(beta = betas)
-            conditional <- survival(g = gammas, a = alpha, da = Dalpha, b = baseline,
-                                    predictor = marker, mass = empty)$conditional
-        }
+        marker <- markers(beta = betas)
+        conditional <- survival(g = gammas, a = alpha, da = Dalpha, b = baseline,
+                                predictor = marker, mass = empty)$conditional
         residual <- y - c(X %*% betas)
         joint <- add_longitudinal(survival = conditional, residual = residual,
                                   random = grid$Ztb, id = id, sigma = sigma)
@@ -113,13 +99,7 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                        if (is.null(x = fixed.shape)) baseline.score(b = b, z = z))
             list(loss = z$loss, score = score, hazard = z$hazard)
         }
-        if (cox) {
-            z <- rates(mass = mass)
-            current <- cox_statistics(z = z, W = W, Wr = Wr, d = d,
-                event.mean = rowSums(x = mass * event.marker), update = cox.update)
-        } else {
-            current <- expected(g = gammas, a = alpha, da = Dalpha, b = baseline)
-        }
+        current <- expected(g = gammas, a = alpha, da = Dalpha, b = baseline)
         zb <- rowSums(x = x$Z * posterior$mean[id, , drop = FALSE])
         rss <- sum((residual - zb)^2) + sum(gram * posterior$variance)
         # Derivatives of the marker predictor with respect to fixed effects.
@@ -149,32 +129,8 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
         }
         result <- c(posterior, list(rss = rss, beta = beta_score(beta = betas),
                                     survival = current))
-        if (cox) {
-            if (cox.update) result$hessian <- beta_hessian()
-            return(result)
-        }
         c(result, list(hessian = beta_hessian, expected = expected))
     }
-}
-
-# A Cox M-step takes one Newton step at the current coefficients. For
-# each risk row the rate and rate times marker give the score and cross
-# derivatives. Only the sum of rate times marker squared is needed.
-cox_statistics <- function(z, W, Wr, d, event.mean, update) {
-    score <- c(if (!is.null(x = W))
-                   c(crossprod(x = Wr, y = z$hazard) - crossprod(x = W, y = d)),
-               sum(z$first) - sum(d * event.mean))
-    result <- list(hazard = z$hazard, score = score)
-    if (update) {
-        H <- matrix(data = z$second)
-        if (!is.null(x = W)) {
-            mixed <- crossprod(x = Wr, y = z$first)
-            H <- rbind(cbind(crossprod(x = Wr, y = Wr * z$hazard), mixed),
-                       cbind(t(x = mixed), H))
-        }
-        result$hessian <- unname(obj = (H + t(x = H)) / 2)
-    }
-    result
 }
 
 # Cache only within one M-step. A new posterior invalidates the objective

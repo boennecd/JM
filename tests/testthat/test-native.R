@@ -79,31 +79,59 @@ test_that(desc = "accelerated time stays on the log scale for very small rates",
     }
 })
 
-test_that(desc = "Cox risk moments use each subject's signed posterior", code = {
-    # Two nodes, three subjects. Subject 2 has no rows in the risk set.
+test_that(desc = "Cox integration uses one likelihood scale across a subject's batches", code = {
+    # The rows are interleaved. Subject 2 has no risk rows. For GH13 the
+    # density of subject 1 peaks thousands of log units above its first batch.
+    id <- c(3L, 1L, 2L)
     risk <- c(1L, 3L, 1L)
-    Z <- cbind(1, c(0.5, 0.1, 0.7))
-    fixed <- c(-1, 0, 0.5)
-    offset <- c(-0.2, -0.5, 0.2)
-    mass <- rbind(c(1.1, -0.1), c(0.5, 0.5), c(0.3, 0.7))
-    for (stride in c(1L, 3L)) {
-        b <- cbind(seq_len(length.out = 2L * stride) / 5,
-                   -seq_len(length.out = 2L * stride) / 3)
-        marker <- vapply(X = 0:1, FUN = function(j) {
-            rows <- j * stride + if (stride == 1L) rep(x = 1L, times = 3L) else risk
-            fixed + rowSums(x = Z * b[rows, , drop = FALSE])
-        }, FUN.VALUE = numeric(length = 3L))
-        rate <- exp(x = offset + 0.8 * marker)
-        terms <- function(weights)
-            cox_risk(b = b, Z = Z, risk = risk, fixed = fixed, offset = offset,
-                     alpha = 0.8, n = 3L, k = 2L, mass = weights)
-        ll <- terms(weights = matrix(data = numeric(), nrow = 0L, ncol = 0L))
-        expect_equal(object = ll, expected = rbind(rate[1, ] + rate[3, ], 0, rate[2, ]))
-        z <- terms(weights = mass)
-        weighted <- rate * mass[risk, ]
-        expect_equal(object = z$hazard, expected = rowSums(x = weighted))
-        expect_equal(object = z$first, expected = rowSums(x = weighted * marker))
-        expect_equal(object = z$second, expected = sum(weighted * marker^2))
+    X <- cbind(c(1, 1, 1))
+    Z <- cbind(X, 0)
+    Zr <- cbind(1, c(0.5, 0.1, 0.7))
+    x <- list(X = X, Z = Z, Xtime = X, Ztime = Z, Xtime2 = X, Ztime2 = Zr)
+    y <- c(-1, 4, 0.2)
+    lambda <- c(0.1, 0.1, 0.3)
+    for (sparse in c(FALSE, TRUE)) {
+        control <- list(typeGH = "simple", GHk = 13L, inv.chol.VC = diag(x = 2L),
+                        det.inv.chol.VC = 1)
+        if (sparse) control$genz.level <- 16L
+        sigma <- if (sparse) 1.5 else 0.1
+        evaluate <- cox_kernel(control = control, x = x, y = y, id = id,
+            d = c(0, 0, 0), gram = cbind(X, 0, 0, 0), risk = risk,
+            log.weight = function(b) log(x = b), log.event = function(b) c(0, 0, 0))
+        fit <- evaluate(betas = 0, sigma = sigma, D = diag(x = 2L), gammas = NULL,
+                        alpha = 0.4, baseline = lambda, cox.update = TRUE)
+        loss <- evaluate(betas = 0, sigma = sigma, D = diag(x = 2L), gammas = NULL,
+                         alpha = 0.4, baseline = lambda, moments = FALSE)
+        expect_equal(object = loss, expected = -sum(fit$logLik), tolerance = 1e-12)
+
+        # Enumerate the rule independently. Here the prior cancels the
+        # reference normal density and the Jacobian is one.
+        grid <- gh_grid(control = control, dimension = 2L)
+        if (sparse) expect_true(object = any(grid$w < 0))
+        marker <- tcrossprod(x = Zr, y = grid$b)
+        rate <- lambda * exp(x = 0.4 * marker)
+        first <- second <- 0
+        for (i in 1:3) {
+            rows <- risk == i
+            ll <- dnorm(x = grid$b[, 1L], mean = y[id == i], sd = sigma, log = TRUE) -
+                colSums(x = rate[rows, , drop = FALSE])
+            weights <- grid$w * exp(x = ll - max(ll))
+            mass <- weights / sum(weights)
+            expect_equal(object = fit$logLik[i], expected = max(ll) + log(x = sum(weights)),
+                         tolerance = 1e-12)
+            expect_equal(object = fit$mean[i, ], expected = colSums(x = grid$b * mass),
+                         tolerance = 1e-12)
+            expect_equal(object = fit$second[i, ],
+                         expected = c(crossprod(x = grid$b, y = grid$b * mass)),
+                         tolerance = 1e-12)
+            weighted <- rate[rows, , drop = FALSE] * rep(x = mass, each = sum(rows))
+            expect_equal(object = fit$survival$hazard[rows], expected = rowSums(x = weighted),
+                         tolerance = 1e-12)
+            first <- first + sum(weighted * marker[rows, , drop = FALSE])
+            second <- second + sum(weighted * marker[rows, , drop = FALSE]^2)
+        }
+        expect_equal(object = fit$survival$score, expected = first, tolerance = 1e-12)
+        expect_equal(object = c(fit$survival$hessian), expected = second, tolerance = 1e-12)
     }
 })
 
@@ -129,8 +157,8 @@ test_that(desc = "the Cox M-step uses the curvature of the frozen posterior", co
     Z <- cbind(c(1, 1))
     X <- cbind(1, c(0, 1))
     Xr <- cbind(1, c(0, 0, 1))
-    grid <- gh_grid(control = list(typeGH = "simple", GHk = 5L,
-        inv.chol.VC = cbind(1), det.inv.chol.VC = 1), dimension = 1L)
+    control <- list(typeGH = "simple", GHk = 5L, inv.chol.VC = cbind(1), det.inv.chol.VC = 1)
+    grid <- gh_grid(control = control, dimension = 1L)
     beta <- c(0.3, -0.5)
     y <- c(0.4, -0.1)
     alpha <- -0.8
@@ -139,12 +167,11 @@ test_that(desc = "the Cox M-step uses the curvature of the frozen posterior", co
         g <- if (!is.null(x = W)) c(0.1, 0.25) else numeric()
         x <- list(X = X, Z = Z, Xtime = X, Ztime = Z, Xtime2 = Xr, Ztime2 = Z[risk, , drop = FALSE],
                   W = W, WintF.vl = Z)
-        evaluate <- joint_kernel(rule = grid, x = x, y = y, id = 1:2, d = d, gram = Z,
-            event = 1:2, risk = risk, derivForm = NULL, parameterization = "value",
-            model = "cox", log.weight = function(b) log(x = b),
-            log.event = function(b) log(x = b[c(1, 3)]), baseline.score = function(b, z) NULL)
+        evaluate <- cox_kernel(control = control, x = x, y = y, id = 1:2, d = d, gram = Z,
+            risk = risk, log.weight = function(b) log(x = b),
+            log.event = function(b) log(x = b[c(1, 3)]))
         summary <- evaluate(betas = beta, sigma = 1, D = 1, gammas = g,
-                            alpha = alpha, Dalpha = NULL, baseline = lambda, cox.update = TRUE)
+                            alpha = alpha, baseline = lambda, cox.update = TRUE)
         expect_null(object = summary$mass)
         expect_false(object = any(vapply(X = summary, FUN = is.function,
                                          FUN.VALUE = logical(length = 1L))))

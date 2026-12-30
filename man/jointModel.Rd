@@ -186,8 +186,9 @@ or score evaluation. The M-step holds the posterior distribution fixed.
 The score integrates the complete-data score at these nodes. At low orders,
 it can differ from the derivative of the approximate log likelihood.
 
-For the Cox methods, the E-step sums the posterior contributions to the
-hazard, score and Hessian. The M-step uses these sums to update the baseline
+For the Cox methods, the E-step integrates one subject at a time. It
+uses the same hazard increments for the likelihood, posterior moments,
+score and Hessian. The M-step uses these sums to update the baseline
 hazard and take a Newton step. The final Hessian of the log likelihood
 still uses numerical derivatives.
 
