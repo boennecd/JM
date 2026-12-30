@@ -62,17 +62,17 @@ struct subject {
             if (scale <= 1e-12) break;
             b += scale * step;
         }
-        Rcpp::stop("Cannot find a conditional mode with positive definite information");
+        return {};
     }
 };
 }
 
 // [[Rcpp::export]]
-Rcpp::List adaptive_nodes(const arma::mat &points, const arma::mat &linear,
-                          const arma::mat &gram, const arma::mat &prior,
-                          const arma::mat &design, const arma::vec &offset,
-                          const Rcpp::IntegerVector &id, const arma::vec &a,
-                          double shape) {
+SEXP adaptive_nodes(const arma::mat &points, const arma::mat &linear,
+                    const arma::mat &gram, const arma::mat &prior,
+                    const arma::mat &design, const arma::vec &offset,
+                    const Rcpp::IntegerVector &id, const arma::vec &a,
+                    double shape) {
     const size_t n = linear.n_rows, q = linear.n_cols, k = points.n_rows;
     if (!n || !q || !k || points.n_cols != q || gram.n_rows != n ||
         gram.n_cols != q * q || prior.n_cols != q || prior.n_rows != q ||
@@ -98,6 +98,8 @@ Rcpp::List adaptive_nodes(const arma::mat &points, const arma::mat &linear,
                       a[i], shape};
         arma::vec mode = arma::solve(model.precision, model.linear);
         arma::mat upper = model.locate(mode);
+        // Let the caller reject a trial step if the mode search failed.
+        if (upper.is_empty()) return R_NilValue;
         log_jacobian[i] = -arma::sum(arma::log(upper.diag()));
         arma::mat transformed = arma::solve(arma::trimatu(upper), points.t());
         transformed.each_col() += mode;

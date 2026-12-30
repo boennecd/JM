@@ -46,6 +46,12 @@ joint_kernel <- function(rule, x, y, id, d, gram, event, risk, derivForm,
     function(betas, sigma, D, gammas, alpha, Dalpha, baseline, moments = TRUE) {
         grid <- grid_for(betas = betas, sigma = sigma, D = D, gammas = gammas,
                          alpha = alpha, Dalpha = Dalpha, baseline = baseline)
+        if (is.null(x = grid)) {
+            # An optimizer can backtrack. Scores and E-steps require a valid grid.
+            if (!moments)
+                return(Inf)
+            stop("Cannot find a conditional mode with positive definite information")
+        }
         k <- length(x = grid$w)
         markers <- function(beta) {
             list(value = if (value) list(c(Xt %*% beta) + grid$Ztime.b,

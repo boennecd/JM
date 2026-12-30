@@ -78,6 +78,8 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
                                gram = gram / sigma^2, prior = prior,
                                design = design, offset = offset, id = subject,
                                a = a, shape = shape)
+        if (is.null(x = grid))
+            return(NULL)
         grid$fixed <- FALSE
         grid$w <- rule$w
         grid$order <- rule$order

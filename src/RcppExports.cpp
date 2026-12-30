@@ -12,7 +12,7 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // adaptive_nodes
-Rcpp::List adaptive_nodes(const arma::mat& points, const arma::mat& linear, const arma::mat& gram, const arma::mat& prior, const arma::mat& design, const arma::vec& offset, const Rcpp::IntegerVector& id, const arma::vec& a, double shape);
+SEXP adaptive_nodes(const arma::mat& points, const arma::mat& linear, const arma::mat& gram, const arma::mat& prior, const arma::mat& design, const arma::vec& offset, const Rcpp::IntegerVector& id, const arma::vec& a, double shape);
 RcppExport SEXP _JM_adaptive_nodes(SEXP pointsSEXP, SEXP linearSEXP, SEXP gramSEXP, SEXP priorSEXP, SEXP designSEXP, SEXP offsetSEXP, SEXP idSEXP, SEXP aSEXP, SEXP shapeSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;

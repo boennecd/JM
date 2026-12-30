@@ -110,3 +110,22 @@ test_that(desc = "full adaptation uses joint modes and curvature", code = {
     expect_equal(object = grid$log.jacobian, expected = log(x = sd),
                  tolerance = 1e-8)
 })
+
+test_that(desc = "only objective trials can reject a failed conditional mode", code = {
+    # One subject with a random intercept. A trial log hazard of 1000
+    # overflows at the initial mode and prevents construction of the grid.
+    one <- cbind(1)
+    x <- list(X = one, Z = one, Xtime = one, Ztime = one, Xs = one, Zs = one,
+              WintF.vl = one, Ws.intF.vl = one)
+    rule <- gh_grid(control = list(typeGH = "fully-adaptive", GHk = 3L), dimension = 1L)
+    evaluate <- joint_kernel(rule = rule, x = x, y = 0, id = 1L, d = 0, gram = one,
+        event = 1L, risk = 1L, derivForm = NULL, parameterization = "value",
+        model = "weibull", log.weight = function(b) 0, log.event = function(b) 0,
+        baseline.score = function(b, z) 0)
+    trial <- function(gamma, moments)
+        evaluate(betas = 0, sigma = 1, D = 1, gammas = gamma, alpha = 1,
+                 Dalpha = NULL, baseline = 1, moments = moments)
+    expect_equal(object = trial(gamma = 1000, moments = FALSE), expected = Inf)
+    expect_error(object = trial(gamma = 1000, moments = TRUE), regexp = "conditional mode")
+    expect_true(object = is.finite(x = trial(gamma = 0, moments = FALSE)))
+})
