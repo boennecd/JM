@@ -23,13 +23,11 @@ function (method, y, X, Xtime, Z, Ztime, betas, sigma, Time, W1, gammas, alpha, 
     ni <- as.vector(tapply(id, id, length))
     diag.D <- ncz != ncol(D)
     out <- if (method %in% c("Cox-PH-GH", "weibull-GH", "ch-GH", "spline-GH-PH")) {
-        GH <- gauher(control$GHk)
-        b <- as.matrix(expand.grid(lapply(1:ncz, function (k, u) u$x, u = GH)))
-        k <- nrow(b)
-        wGH <- as.matrix(expand.grid(lapply(1:ncz, function (k, u) u$w, u = GH)))
-        wGH <- 2^(ncz/2) * apply(wGH, 1, prod) * exp(rowSums(b * b)) * control$det.inv.chol.VC
-        b <- sqrt(2) * t(control$inv.chol.VC %*% t(b))
-        b2 <- if (ncz == 1) b * b else t(apply(b, 1, function (x) x %o% x))
+        rule <- gh_rule(order = control$GHk, dimension = ncz)
+        b <- tcrossprod(x = rule$points, y = control$inv.chol.VC)
+        dimnames(b) <- NULL
+        k <- nrow(x = b)
+        wGH <- rule$w * control$det.inv.chol.VC
         Ztb <- Z %*% t(b)
         Ztime.b <- Ztime %*% t(b)
         eta.yx <- as.vector(X %*% betas)

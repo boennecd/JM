@@ -1,3 +1,6 @@
+useDynLib(JM, .registration = TRUE)
+importFrom(Rcpp, evalCpp)
+
 # Exported functions
 export(aucJM, anova.jointModel, coef.jointModel, crLong, dbs, dns, dynCJM, fitted.jointModel, fixef.jointModel, jointModel, 
 	ibs, ins, piecewiseExp.ph, plot.jointModel, plot.survfitJM, prederrJM, predict.jointModel, ranef.jointModel, 
