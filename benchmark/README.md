@@ -94,3 +94,20 @@ The script warms up once before the timed fits. It reports peak process
 memory on Linux and measures cumulative R allocations in a separate fit
 if R supports memory profiling. The RDS file includes the last timed fit's
 estimates, score, Hessian, empirical Bayes estimates and convergence status.
+
+To isolate the effect of fusing the Cox integrand, set `before` to an
+installation of `27d1b93`, the earlier version of this PR. Use that build
+for both the fit comparison above and the E-step comparison below.
+
+```sh
+for n in 80 312; do
+    Rscript --vanilla benchmark/cox-kernel.R "$before" "$n" adaptive "before-step-$n.rds"
+    Rscript --vanilla benchmark/cox-kernel.R "$after" "$n" adaptive "after-step-$n.rds"
+done
+```
+
+This script captures the E-step at the initial parameters and requests
+both Newton blocks. Each of the four measurements averages 60 calls for
+80 subjects or 12 calls for 312 subjects. Compare the median elapsed
+seconds and check the returned summaries in the RDS files. Use
+`fully-adaptive` in place of `adaptive` to include the posterior mode search.
