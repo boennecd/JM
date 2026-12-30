@@ -146,7 +146,8 @@ test_that(desc = "the Cox M-step uses the curvature of the frozen posterior", co
         summary <- evaluate(betas = beta, sigma = 1, D = 1, gammas = g,
                             alpha = alpha, Dalpha = NULL, baseline = lambda, cox.update = TRUE)
         expect_null(object = summary$mass)
-        expect_false(object = any(vapply(X = summary, FUN = is.function, FUN.VALUE = logical(1))))
+        expect_false(object = any(vapply(X = summary, FUN = is.function,
+                                         FUN.VALUE = logical(length = 1L))))
 
         # Independently enumerate the nodes and differentiate the expected
         # negative log likelihood with the posterior weights held fixed.
