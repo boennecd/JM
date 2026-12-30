@@ -29,7 +29,8 @@ grid_factory <- function(rule, x, y, id, d, gram, event, risk, derivForm,
         grid$Ztb <- gh_predictor(grid = grid, Z = x$Z, id = id)
         if (value) {
             grid$Ztime.b <- gh_predictor(grid = grid, Z = x$Ztime, id = event)
-            grid$Zsb <- gh_predictor(grid = grid, Z = x$Zs, id = subject)
+            if (!cox)
+                grid$Zsb <- gh_predictor(grid = grid, Z = x$Zs, id = subject)
         }
         if (slope) {
             grid$Ztime.b.deriv <- gh_predictor(grid = grid, Z = zt, id = event)

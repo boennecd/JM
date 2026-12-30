@@ -28,3 +28,7 @@ add_longitudinal <- function(survival, residual, random, id, sigma) {
 adaptive_predictor <- function(b, Z, id, columns, k) {
     .Call(`_JM_adaptive_predictor`, b, Z, id, columns, k)
 }
+
+cox_risk <- function(b, Z, risk, fixed, offset, alpha, n, k, mass) {
+    .Call(`_JM_cox_risk`, b, Z, risk, fixed, offset, alpha, n, k, mass)
+}

@@ -67,7 +67,8 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
         for (attempt in 1:2) {
             # E-step
             posterior <- evaluate(betas = betas, sigma = sigma, D = D, gammas = gammas,
-                                  alpha = alpha, Dalpha = NULL, baseline = lambda0)
+                                  alpha = alpha, Dalpha = NULL, baseline = lambda0,
+                                  cox.update = it > 2L)
             lgLik[it] <- sum(posterior$logLik)
             if (it <= 5 || lgLik[it] > lgLik[it - 1] || attempt == 2L)
                 break
@@ -107,14 +108,11 @@ function (x, y, id, initial.values, parameterization, derivForm, control) {
             Dn <- matrix(data = colMeans(x = posterior$second, na.rm = TRUE),
                          nrow = ncz, ncol = ncz)
             Dn <- if (diag.D) diag(Dn) else 0.5 * (Dn + t(Dn))
-            Hbetas <- nearPD(M = posterior$hessian())
+            Hbetas <- nearPD(M = posterior$hessian)
             scbetas <- posterior$beta
             betasn <- betas - c(solve(Hbetas, scbetas))
             thetas <- c(gammas, alpha)
-            gradient <- function(par)
-                posterior$expected(g = par[seq_len(length.out = ncww)],
-                                   a = par[ncww + 1L], da = NULL, b = lambda0)$score
-            Hthetas <- nearPD(M = fd.vec(x = thetas, f = gradient))
+            Hthetas <- nearPD(M = posterior$survival$hessian)
             thetasn <- thetas - c(solve(a = Hthetas, b = posterior$survival$score))
         }
         ee <- posterior$survival$hazard / lambda0[ind.L1]

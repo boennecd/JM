@@ -128,6 +128,25 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cox_risk
+SEXP cox_risk(Rcpp::NumericMatrix b, Rcpp::NumericMatrix Z, Rcpp::IntegerVector risk, Rcpp::NumericVector fixed, Rcpp::NumericVector offset, double alpha, int n, int k, Rcpp::NumericMatrix mass);
+RcppExport SEXP _JM_cox_risk(SEXP bSEXP, SEXP ZSEXP, SEXP riskSEXP, SEXP fixedSEXP, SEXP offsetSEXP, SEXP alphaSEXP, SEXP nSEXP, SEXP kSEXP, SEXP massSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type b(bSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type risk(riskSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type fixed(fixedSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type mass(massSEXP);
+    rcpp_result_gen = Rcpp::wrap(cox_risk(b, Z, risk, fixed, offset, alpha, n, k, mass));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_JM_adaptive_nodes", (DL_FUNC) &_JM_adaptive_nodes, 9},
@@ -137,6 +156,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_JM_survival_terms", (DL_FUNC) &_JM_survival_terms, 14},
     {"_JM_add_longitudinal", (DL_FUNC) &_JM_add_longitudinal, 5},
     {"_JM_adaptive_predictor", (DL_FUNC) &_JM_adaptive_predictor, 5},
+    {"_JM_cox_risk", (DL_FUNC) &_JM_cox_risk, 9},
     {NULL, NULL, 0}
 };
 
